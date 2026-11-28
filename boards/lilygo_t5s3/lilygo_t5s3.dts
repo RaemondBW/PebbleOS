@@ -1,0 +1,144 @@
+// SPDX-FileCopyrightText: 2026 Core Devices LLC
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+
+/dts-v1/;
+
+// LilyGO T5S3 4.7" e-paper PRO: ESP32-S3 (16 MiB flash, 8 MiB octal PSRAM), ED047TC1
+// 960x540 parallel e-paper panel driven by the SoC's LCD_CAM peripheral, GT911 touch,
+// PCF8563 RTC, BQ25896 charger and BQ27220 fuel gauge.
+//
+// The panel's high voltages come from a TPS65185 PMIC, sequenced through a PCA9555
+// expander; both share the board I2C bus with the touch controller and RTC.
+//
+// Peripherals wired on the board awaiting drivers:
+//   - BQ25896 charger @0x6b, BQ27220 fuel gauge @0x55
+//   - Side button on PCA9555 IO1.2, PCA9555 interrupt on GPIO38
+//   - Front light enable on GPIO11 (PT4103)
+//   - SD card and SX1262 LoRa on SPI (MISO 21, MOSI 13, SCK 14; SD CS 12, LoRa CS 46)
+//   - GPS on UART (RX 44, TX 43), its rail on PCA9555 IO0.0
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/pinctrl/esp32s3-pinctrl.h>
+
+#include "espressif/esp32s3.dtsi"
+
+// GPIO matrix output signals of LCD_CAM's i8080 bus
+#define LCD_DATA_OUT(n) (133 + (n))
+#define LCD_PCLK        154
+
+/ {
+	model = "LilyGO T5S3 4.7\" e-paper PRO";
+	compatible = "lilygo,t5s3-epaper-pro", "esp,esp32s3";
+
+	chosen {
+		stdout-path = &usb_serial_jtag;
+	};
+
+	i2c_board: i2c {
+		compatible = "i2c-gpio";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		sda-gpios = <&gpio 39 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		scl-gpios = <&gpio 40 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+	};
+
+	// BOOT button, the one key on the board's own GPIOs
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		button-back {
+			label = "Back";
+			gpios = <&gpio 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+			linux,code = <KEY_BACK>;
+			debounce-interval = <20>;
+		};
+	};
+
+	flash0: flash@0 {
+		compatible = "esp,esp32s3-flash";
+		reg = <0x0 0x1000000>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "code";
+				reg = <0x0 0x400000>;
+			};
+		};
+	};
+};
+
+&gpio {
+	status = "okay";
+};
+
+&usb_serial_jtag {
+	status = "okay";
+};
+
+&io_mux {
+	epd_bus: epd-bus-state {
+		// 8-bit source data and its clock (CL), from LCD_CAM through the GPIO matrix
+		out-pins {
+			pinmux = <ESP32S3_PINMUX(5, ESP32S3_NOSIG, LCD_DATA_OUT(0))>,
+				 <ESP32S3_PINMUX(6, ESP32S3_NOSIG, LCD_DATA_OUT(1))>,
+				 <ESP32S3_PINMUX(7, ESP32S3_NOSIG, LCD_DATA_OUT(2))>,
+				 <ESP32S3_PINMUX(15, ESP32S3_NOSIG, LCD_DATA_OUT(3))>,
+				 <ESP32S3_PINMUX(16, ESP32S3_NOSIG, LCD_DATA_OUT(4))>,
+				 <ESP32S3_PINMUX(17, ESP32S3_NOSIG, LCD_DATA_OUT(5))>,
+				 <ESP32S3_PINMUX(18, ESP32S3_NOSIG, LCD_DATA_OUT(6))>,
+				 <ESP32S3_PINMUX(8, ESP32S3_NOSIG, LCD_DATA_OUT(7))>,
+				 <ESP32S3_PINMUX(4, ESP32S3_NOSIG, LCD_PCLK)>;
+			drive-strength = <40>;
+		};
+	};
+};
+
+&i2c_board {
+	// The panel, through its PMIC: TPS65185 here, PCA9555 enables and PWR_GOOD at 0x20
+	display: display@68 {
+		compatible = "lilygo,t5s3-epd";
+		reg = <0x68>;
+		expander-address = <0x20>;
+		pinctrl-0 = <&epd_bus>;
+		pinctrl-names = "default";
+		sph-gpios = <&gpio 41 GPIO_ACTIVE_HIGH>;
+		le-gpios = <&gpio 42 GPIO_ACTIVE_HIGH>;
+		spv-gpios = <&gpio 45 GPIO_ACTIVE_HIGH>;
+		ckv-gpios = <&gpio 48 GPIO_ACTIVE_HIGH>;
+		width = <540>;
+		height = <960>;
+		panel-width = <540>;
+		panel-height = <960>;
+		rotation = <90>;
+	};
+
+	board_rtc: rtc@51 {
+		compatible = "nxp,pcf8563";
+		reg = <0x51>;
+	};
+
+	touchscreen: touchscreen@5d {
+		compatible = "goodix,gt911";
+		reg = <0x5d>;
+		interrupt-parent = <&gpio>;
+		interrupts = <3 IRQ_TYPE_EDGE_BOTH>;
+		irq-gpios = <&gpio 3 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio 9 GPIO_ACTIVE_LOW>;
+		touchscreen-size-x = <540>;
+		touchscreen-size-y = <960>;
+	};
+};
+
+&cpu0 {
+	clock-frequency = <240000000>;
+};
+
+&clk_apb {
+	clock-frequency = <80000000>;
+};

@@ -1,0 +1,87 @@
+# LilyGO T5S3 4.7" e-paper PRO (lilygo_t5s3)
+
+## Overview
+
+:::{div} board-card
+
+:Board: `lilygo_t5s3`
+:SoC: Espressif ESP32-S3
+:::
+
+The LilyGO T5S3 4.7" e-paper PRO is an ESP32-S3 board (16 MiB flash, 8 MiB
+octal PSRAM) with a 960 × 540 ED047TC1 e-paper panel, GT911 touch, a PCF8563
+RTC, a BQ25896 charger and BQ27220 fuel gauge, an SD card, an SX1262 LoRa
+radio and, on some versions, a GPS. The port is in bring-up: it builds, and
+the panel driver's pixel mapping is checked on the host. It has not run on
+the hardware yet.
+
+The Pebble firmware runs as xteinkx4pro, as on the X4 Pro: a 240 × 400
+screen drawn at twice its size, 480 × 800, centred on the panel mounted in
+portrait (540 × 960), with a 30 pixel white border at the sides and 80 at the
+top and bottom. Native Xtensa apps built for xteinkx4pro run unchanged.
+Samsa (ARM apps) is off for now. The BOOT button is Back and the rest of the
+navigation is touch. The charger, backlight, sensors, vibration and microphone
+are simulated.
+
+## Display
+
+The panel has no controller. The driver (`drivers/display/t5s3_epd.c`) scans
+it from the SoC, with timing and power sequencing taken from
+[EPD_Painter](https://github.com/tonywestonuk/EPD_Painter) (Apache-2.0):
+
+- LCD_CAM's i8080 transmitter clocks each gate row's source data, two bits a
+  pixel, out on the 8-bit bus by GDMA; GPIOs drive SPH, LE, SPV and CKV.
+- The TPS65185 PMIC makes the drive voltages. Its enables and PWR_GOOD are on
+  the PCA9555 expander's port 1. The panel is powered down after
+  `power-off-idle-ms` without an update.
+- The driver keeps a 1-bit record of what the glass shows (48 KB of internal
+  SRAM) and drives only pixels that change. A pass builds gate rows eight at a
+  time from 8 × 8 transposed blocks of the framebuffer, so no full-panel drive
+  buffer is needed, and PSRAM is not used.
+- Every pass clocks every row, at a constant `pass-period-us` (10 ms), so each
+  row gets the same dose however long its data took to build.
+- White to black is `drive-passes` (9) darkens. Black to white is an erase
+  primed with `erase-prime` (3) darkens and then whitens for the drive plus
+  twice the prime, which erases cleanly and keeps the charge balanced. These
+  are the values judged best on this panel with OpenTrailPaper's scan engine.
+- Boot, and any change of the 180° rotation, starts with EPD_Painter's hard
+  clear of the whole panel to white.
+
+`drivers/display/t5s3_epd_scan.c` holds the pixel logic, free of hardware.
+
+## Flashing
+
+The board flashes over its USB port with the `esptool` runner, as the other
+ESP32-S3 boards do. Before the first install, keep a copy of the factory
+flash:
+
+```shell
+esptool --chip esp32s3 --port /dev/cu.usbmodemXXXX read-flash 0 0x1000000 t5s3-backup.bin
+```
+
+```shell
+pbl configure --board lilygo_t5s3
+pbl build
+pbl run --resources --tty /dev/cu.usbmodemXXXX
+pbl console --tty /dev/cu.usbmodemXXXX
+```
+
+If the board does not enter download mode by itself, hold BOOT, tap RESET and
+release BOOT.
+
+## Still to do
+
+- First boot on hardware: check the LCD_CAM clock, the panel's mounting
+  (`rotation`, and whether the image is mirrored along a gate row) and the
+  TPS65185 power-up.
+- Pass timing: confirm a full-panel change fits in a 10 ms pass on the chip.
+- Touch: the GT911 reports panel coordinates (540 × 960), and the framebuffer
+  sits 30 / 80 pixels in from the panel's corner.
+- Buttons: the side button is on the PCA9555 (IO1.2) and needs a GPIO driver
+  for the expander.
+- BQ27220 fuel gauge and BQ25896 charger drivers, including ship mode for
+  power off.
+- Front light (PT4103 on GPIO11).
+- Ghost cleaning: a deferred two-phase clean through white once interaction
+  settles, as OpenTrailPaper does.
+- Grey levels from the framebuffer detail, and PSRAM for Samsa.

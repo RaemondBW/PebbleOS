@@ -12,7 +12,7 @@ config PLATFORM_ABI
     default "riscv32"
 
 config PLATFORM_TOUCH
-    default y if BOARD_XTEINK_X4_PRO
+    default y if BOARD_XTEINK_X4_PRO || BOARD_LILYGO_T5S3
 
 config PLATFORM_DISPLAY_WIDTH
     default 240

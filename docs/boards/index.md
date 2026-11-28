@@ -30,6 +30,9 @@
 * - [`xteink_x4`](xteink_x4/index.md)
   - Xteink X4 e-reader
   -
+* - [`lilygo_t5s3`](lilygo_t5s3/index.md)
+  - LilyGO T5S3 4.7" e-paper PRO
+  -
 * - `qemu_flint`
   - Flint platform emulator (e.g. Pebble 2 Duo)
   -
@@ -66,4 +69,5 @@ sf32lb57_dpi_hdk/index.md
 stm32h747i_disco/index.md
 qemu_esp32c3/index.md
 xteink_x4/index.md
+lilygo_t5s3/index.md
 ```

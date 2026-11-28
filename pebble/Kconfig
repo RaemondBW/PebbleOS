@@ -276,7 +276,7 @@ config SYSTEM_UI_FONT_LOCAL_DIR
 
 config SMALLER_TEXT_BY_DEFAULT
     bool "Start with the Smaller system and notification text setting"
-    default y if BOARD_XTEINK_X4 || BOARD_XTEINK_X4_PRO
+    default y if BOARD_XTEINK_X4 || BOARD_XTEINK_X4_PRO || BOARD_LILYGO_T5S3
     help
       Use the Smaller size in Settings until a saved size is available.
 
