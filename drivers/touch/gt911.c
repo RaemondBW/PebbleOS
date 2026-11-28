@@ -118,13 +118,17 @@ static void prv_irq(void *arg) {
 static int prv_init(const struct pbl_touch *touch) {
   const struct gt911 *dev = PBL_CONTAINER_OF(touch, struct gt911, touch);
   struct gt911_state *s = dev->state;
-  int ret = pbl_device_init(&dev->supply->dev);
-  if (ret != 0) {
-    return ret;
-  }
-  ret = pbl_regulator_enable(dev->supply);
-  if (ret != 0) {
-    return ret;
+  int ret = 0;
+  // Boards with the controller on an always-on rail have no supply
+  if (dev->supply != nullptr) {
+    ret = pbl_device_init(&dev->supply->dev);
+    if (ret != 0) {
+      return ret;
+    }
+    ret = pbl_regulator_enable(dev->supply);
+    if (ret != 0) {
+      return ret;
+    }
   }
   ret = pbl_device_init(&dev->irq.intc->dev);
   if (ret != 0) {
@@ -179,7 +183,9 @@ static int prv_init(const struct pbl_touch *touch) {
   return 0;
 
 disable:
-  (void)pbl_regulator_disable(dev->supply);
+  if (dev->supply != nullptr) {
+    (void)pbl_regulator_disable(dev->supply);
+  }
   return ret;
 }
 
