@@ -2,5 +2,6 @@
 # are processed. Remove an entry once upstream has it.
 # <prefix>	<description>
 coredevices	Core Devices LLC
+lilygo	Shenzhen Xin Yuan Electronic Technology Co., Ltd (LilyGO)
 sifli	SiFli Technologies (Nanjing) Co., Ltd.
 xteink	Xteink

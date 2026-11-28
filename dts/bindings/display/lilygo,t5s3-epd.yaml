@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/display/lilygo,t5s3-epd.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: LilyGO T5S3 4.7" parallel e-paper panel
+
+maintainers:
+  - Raemond <1922488+RaemondBW@users.noreply.github.com>
+
+description:
+  ED047TC1 960x540 e-paper panel with no controller of its own, scanned by
+  the ESP32-S3's LCD_CAM peripheral on an 8-bit bus, with GPIOs for the
+  source and gate timing. Its drive voltages come from a TPS65185 PMIC, the
+  node's I2C device, whose enables and PWR_GOOD are on a PCA9555 expander on
+  the same bus. The framebuffer is centred on the panel as mounted, a quarter
+  turn from the way the panel scans.
+
+properties:
+  compatible:
+    const: lilygo,t5s3-epd
+
+  reg:
+    maxItems: 1
+    description: TPS65185 address.
+
+  expander-address:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Address of the PCA9555 with the PMIC's enables.
+
+  pinctrl-0:
+    description: The 8 data lines and their clock (CL), from LCD_CAM.
+
+  pinctrl-names:
+    const: default
+
+  sph-gpios:
+    maxItems: 1
+    description: Source start pulse.
+
+  le-gpios:
+    maxItems: 1
+    description: Source latch enable.
+
+  spv-gpios:
+    maxItems: 1
+    description: Gate start pulse.
+
+  ckv-gpios:
+    maxItems: 1
+    description: Gate clock.
+
+  width:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Framebuffer width, in pixels.
+
+  height:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Framebuffer height, in pixels.
+
+  panel-width:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Panel width as mounted, in pixels.
+
+  panel-height:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Panel height as mounted, in pixels.
+
+  scale:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Panel pixels per framebuffer pixel, in each direction.
+    minimum: 1
+    default: 1
+
+  rotation:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Mounting rotation of the panel, counter-clockwise, in degrees.
+    enum: [90, 270]
+    default: 90
+
+  drive-passes:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description: Darken passes that take a pixel from white to black.
+    default: 9
+
+  erase-prime:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description:
+      Darkens before the whitens of an erase from black to white, which then
+      whitens for the drive passes plus twice this, to balance the charge.
+    default: 3
+
+  pass-period-us:
+    description: Time from the start of one pass to the next.
+    default: 10000
+
+  power-off-idle-ms:
+    description: Idle time before the drive voltages are turned off.
+    default: 5000
+
+required:
+  - compatible
+  - reg
+  - expander-address
+  - pinctrl-0
+  - pinctrl-names
+  - sph-gpios
+  - le-gpios
+  - spv-gpios
+  - ckv-gpios
+  - width
+  - height
+  - panel-width
+  - panel-height
+
+additionalProperties: false

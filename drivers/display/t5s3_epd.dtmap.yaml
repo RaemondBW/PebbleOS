@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Core Devices LLC
+# SPDX-License-Identifier: Apache-2.0
+
+compatible: lilygo,t5s3-epd
+config: DISPLAY_T5S3_EPD
+class: display
+define: PBL_DISPLAY_T5S3_EPD_DEFINE
+header: pbl/drivers/display/t5s3_epd.h
+args:
+  - name: true
+  - parent: i2c
+  - reg: 0
+  - prop: expander-address
+  - pinctrl: default
+  - gpio: sph
+  - gpio: le
+  - gpio: spv
+  - gpio: ckv
+  - prop: width
+  - prop: height
+  - prop: panel-width
+  - prop: panel-height
+  - prop: scale
+    default: 1
+  - prop: rotation
+    default: 90
+  - prop: drive-passes
+    default: 9
+  - prop: erase-prime
+    default: 3
+  - prop: pass-period-us
+    default: 10000
+  - prop: power-off-idle-ms
+    default: 5000

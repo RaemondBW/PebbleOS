@@ -8,6 +8,26 @@ menuconfig DISPLAY
 
 if DISPLAY
 
+config DISPLAY_T5S3_EPD
+    bool "LilyGO T5S3 parallel e-paper"
+    default y
+    depends on DT_HAS_LILYGO_T5S3_EPD_ENABLED
+    depends on SOC_ESP32S3
+    select I2C
+    select PINCTRL
+    help
+      The ED047TC1 panel of the LilyGO T5S3 4.7" PRO, scanned by the
+      ESP32-S3's LCD_CAM peripheral, with a TPS65185 PMIC sequenced
+      through a PCA9555 expander.
+
+config DISPLAY_T5S3_EPD_DMA_CHANNEL
+    int "GDMA channel"
+    default 0
+    range 0 4
+    depends on DISPLAY_T5S3_EPD
+    help
+      GDMA transmit channel that feeds LCD_CAM.
+
 config DISPLAY_SF32LB_LCDC
     bool "SiFli SF32LB LCD controller"
     default y
