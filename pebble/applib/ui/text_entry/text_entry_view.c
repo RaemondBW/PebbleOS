@@ -80,6 +80,29 @@ static void prv_refresh(TextEntryView *view) {
   layer_mark_dirty(&view->canvas);
 }
 
+static void prv_refresh_timer(void *context) {
+  TextEntryView *view = context;
+  view->refresh_timer = NULL;
+  prv_refresh(view);
+}
+
+static void prv_schedule_refresh(TextEntryView *view) {
+  if (!view->refresh_timer) {
+    // Batch typing bursts so drawing cannot starve the app's input queue.
+    view->refresh_timer = app_timer_register(60, prv_refresh_timer, view);
+    if (!view->refresh_timer) {
+      prv_refresh(view);
+    }
+  }
+}
+
+static void prv_flush_refresh(TextEntryView *view) {
+  if (view->refresh_timer) {
+    app_timer_cancel(view->refresh_timer);
+    prv_refresh_timer(view);
+  }
+}
+
 static void prv_insert_space(TextEntryView *view, const char *chosen) {
   size_t begin = prv_word_start(view);
   size_t n = view->caret - begin;
@@ -156,6 +179,7 @@ static uint8_t prv_modifier(uint16_t code) {
 }
 
 static void prv_next_suggestion(TextEntryView *view) {
+  prv_flush_refresh(view);
   if (view->suggestions[0] != NULL) {
     view->selected = (view->selected + 1) % TEXT_ENTRY_CANDIDATES;
     if (!view->suggestions[view->selected]) {
@@ -192,7 +216,7 @@ static void prv_key(PebbleEvent *event, void *context) {
     view->undo_inserted = 0;
     view->keep_typed_word = true;
     view->status = "Space keeps what you typed";
-    prv_refresh(view);
+    prv_schedule_refresh(view);
     return;
   }
   view->undo_inserted = 0;
@@ -205,6 +229,7 @@ static void prv_key(PebbleEvent *event, void *context) {
     return;
   }
   if (code == KEY_ENTER && (view->modifiers & ALT)) {
+    prv_flush_refresh(view);
     if (view->suggestions[view->selected]) {
       prv_insert_space(view, view->suggestions[view->selected]);
     }
@@ -231,11 +256,12 @@ static void prv_key(PebbleEvent *event, void *context) {
     }
     (void)prv_replace(view, view->caret, &c, 1);
   }
-  prv_refresh(view);
+  prv_schedule_refresh(view);
 }
 
 static void prv_select(ClickRecognizerRef recognizer, void *context) {
   TextEntryView *view = context;
+  prv_flush_refresh(view);
   if (view->suggestions[view->selected]) {
     prv_insert_space(view, view->suggestions[view->selected]);
     prv_refresh(view);
@@ -396,6 +422,10 @@ static void prv_appear(Window *window) {
 
 static void prv_disappear(Window *window) {
   TextEntryView *view = window_get_user_data(window);
+  if (view->refresh_timer) {
+    app_timer_cancel(view->refresh_timer);
+    view->refresh_timer = NULL;
+  }
   text_entry_end(view->session);
   view->session = 0;
   event_service_client_unsubscribe(&view->key_events);

@@ -8,6 +8,7 @@
 
 #include <pbl/services/event_service.h>
 
+#include <applib/app_timer.h>
 #include <applib/ui/text_entry/completion.h>
 #include <applib/ui/ui.h>
 
@@ -24,6 +25,7 @@ typedef struct TextEntryView {
   void *context;
   const char *suggestions[TEXT_ENTRY_CANDIDATES];
   const char *status;
+  AppTimer *refresh_timer;
   uint32_t session;
   size_t undo_caret;
   char undo_word[TEXT_ENTRY_WORD_MAX + 1];

@@ -6,6 +6,7 @@
 
 #include <pbl/kernel/irq.h>
 
+#include <dt-bindings/input/input.h>
 #include <kernel/events.h>
 
 static atomic_uint s_session;
@@ -32,6 +33,10 @@ bool text_entry_handle_key(uint16_t code, bool pressed) {
   const uint32_t session = atomic_load(&s_session);
   if (session == 0) {
     return false;
+  }
+  if (!pressed && code != KEY_LEFTSHIFT && code != KEY_RIGHTSHIFT && code != KEY_LEFTALT &&
+      code != KEY_LEFTMETA) {
+    return true;
   }
   PebbleEvent event = {
     .type = PEBBLE_TEXT_ENTRY_KEY_EVENT,
