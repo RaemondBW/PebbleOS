@@ -25,3 +25,29 @@ void test_text_entry_completion__returns_ordered_prefixes(void) {
     cl_assert(results[i] == NULL);
   }
 }
+
+void test_text_entry_completion__inserts_only_unambiguous_apostrophes(void) {
+  const char *results[TEXT_ENTRY_CANDIDATES];
+  cl_assert_equal_s("how's", text_entry_correct("hows", 4));
+  cl_assert_equal_s("don't", text_entry_correct("dont", 4));
+  cl_assert_equal_s("you're", text_entry_correct("youre", 5));
+  cl_assert(text_entry_correct("its", 3) == NULL);
+  cl_assert(text_entry_correct("were", 4) == NULL);
+  cl_assert(text_entry_correct("well", 4) == NULL);
+  cl_assert(text_entry_correct("how's", 5) == NULL);
+  text_entry_complete("hows", 4, results);
+  cl_assert_equal_s("how's", results[0]);
+  text_entry_complete("how'", 4, results);
+  cl_assert_equal_s("how's", results[0]);
+}
+
+void test_text_entry_completion__finds_words_outside_the_original_dictionary(void) {
+  const char *results[TEXT_ENTRY_CANDIDATES];
+  text_entry_complete("microprocess", 12, results);
+  cl_assert_equal_s("microprocessor", results[0]);
+  cl_assert(text_entry_correct("microprocessor", 14) == NULL);
+  text_entry_complete("z", 1, results);
+  cl_assert_equal_s("zip", results[0]);
+  text_entry_complete("zz", 2, results);
+  cl_assert(results[0] == NULL);
+}

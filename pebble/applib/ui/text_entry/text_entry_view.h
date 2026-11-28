@@ -32,6 +32,7 @@ typedef struct TextEntryView {
   bool touch_active;
 #endif
   uint8_t undo_inserted;
+  bool keep_typed_word;
   uint8_t selected;
   uint8_t modifiers;
 } TextEntryView;

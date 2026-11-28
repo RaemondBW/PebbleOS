@@ -63,13 +63,14 @@ static bool prv_replace(TextEntryView *view, size_t start, const char *value, si
   }
   view->length = result_length;
   view->caret = start + length;
+  view->keep_typed_word = false;
   return true;
 }
 
 static void prv_refresh(TextEntryView *view) {
   size_t begin = prv_word_start(view);
   memset(view->suggestions, 0, sizeof(view->suggestions));
-  if (prv_word_end(view)) {
+  if (!view->keep_typed_word && prv_word_end(view)) {
     text_entry_complete(view->text + begin, view->caret - begin, view->suggestions);
     if (view->suggestions[0] == NULL) {
       view->suggestions[0] = text_entry_correct(view->text + begin, view->caret - begin);
@@ -83,13 +84,22 @@ static void prv_insert_space(TextEntryView *view, const char *chosen) {
   size_t begin = prv_word_start(view);
   size_t n = view->caret - begin;
   const char *candidate = chosen;
-  if (candidate == NULL && prv_word_end(view)) {
-    candidate = text_entry_correct(view->text + begin, n);
+  char punctuation = '\0';
+  if (candidate == NULL && !view->keep_typed_word && prv_word_end(view)) {
+    size_t stem = n;
+    if (stem > 0 && strchr(".,?!", view->text[view->caret - 1]) != NULL) {
+      punctuation = view->text[view->caret - 1];
+      stem--;
+    }
+    candidate = text_entry_correct(view->text + begin, stem);
   }
   if (candidate != NULL && n < sizeof(view->undo_word)) {
     char replacement[TEXT_ENTRY_WORD_MAX + 2];
     size_t len = strlen(candidate);
     memcpy(replacement, candidate, len);
+    if (punctuation) {
+      replacement[len++] = punctuation;
+    }
     replacement[len] = ' ';
     memcpy(view->undo_word, view->text + begin, n);
     view->undo_word[n] = '\0';
@@ -180,6 +190,8 @@ static void prv_key(PebbleEvent *event, void *context) {
     (void)prv_replace(view, view->caret - view->undo_inserted, view->undo_word,
                       strlen(view->undo_word));
     view->undo_inserted = 0;
+    view->keep_typed_word = true;
+    view->status = "Space keeps what you typed";
     prv_refresh(view);
     return;
   }
@@ -205,10 +217,12 @@ static void prv_key(PebbleEvent *event, void *context) {
   } else if (code == KEY_J && (view->modifiers & SYM)) {
     if (view->caret > 0) {
       view->caret--;
+      view->keep_typed_word = false;
     }
   } else if (code == KEY_L && (view->modifiers & SYM)) {
     if (view->caret < view->length) {
       view->caret++;
+      view->keep_typed_word = false;
     }
   } else {
     const char c = prv_character(code, view->modifiers);
