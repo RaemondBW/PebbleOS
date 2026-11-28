@@ -88,6 +88,22 @@ void test_swipe__completes_right(void) {
   cl_assert(swipe_recognizer_get_velocity(r).x > 0);
 }
 
+void test_swipe__system_back_requires_left_edge_touchdown(void) {
+  NEW_RECOGNIZER(edge) = swipe_recognizer_create(prv_event_cb, nullptr, ALL_DIRECTIONS);
+  swipe_recognizer_restrict_right_to_left_edge(edge, 20);
+  prv_swipe(edge, 19, 50, 79, 50);
+  cl_assert_equal_i(recognizer_get_state(edge), RecognizerState_Completed);
+
+  NEW_RECOGNIZER(interior) = swipe_recognizer_create(prv_event_cb, nullptr, ALL_DIRECTIONS);
+  swipe_recognizer_restrict_right_to_left_edge(interior, 20);
+  prv_swipe(interior, 20, 50, 80, 50);
+  cl_assert_equal_i(recognizer_get_state(interior), RecognizerState_Failed);
+
+  NEW_RECOGNIZER(app) = swipe_recognizer_create(prv_event_cb, nullptr, ALL_DIRECTIONS);
+  prv_swipe(app, 20, 50, 80, 50);
+  cl_assert_equal_i(recognizer_get_state(app), RecognizerState_Completed);
+}
+
 void test_swipe__completes_left(void) {
   NEW_RECOGNIZER(r) = swipe_recognizer_create(prv_event_cb, nullptr, ALL_DIRECTIONS);
   prv_swipe(r, 70, 50, 10, 50);

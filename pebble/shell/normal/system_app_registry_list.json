@@ -628,6 +628,12 @@
       ]
     },
     {
+      "id": -250,
+      "enum": "NOTES",
+      "md_fn": "notes_app_get_info",
+      "ifdefs": ["CONFIG_BOARD_T_DECK_PRO"]
+    },
+    {
       "id": -90,
       "enum": "REMINDERS",
       "md_fn": "reminder_app_get_info",

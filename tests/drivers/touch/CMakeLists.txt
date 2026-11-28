@@ -21,3 +21,15 @@ pbl_clar_test(test_gt911
   DEFINES
     CONFIG_DEVICE_LOG_LEVEL=0
 )
+
+pbl_clar_test(test_cst328
+  SOURCES
+    drivers/base/device.c
+    drivers/touch/touch.c
+    drivers/touch/cst328.c
+    subsys/input/input.c
+  INCLUDES
+    tests/drivers/touch/fixtures
+  DEFINES
+    CONFIG_DEVICE_LOG_LEVEL=0
+)

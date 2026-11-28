@@ -24,3 +24,11 @@ pbl_clar_test(test_remote_input
 pbl_clar_test(test_rand
   MODULES rand
 )
+
+pbl_clar_test(test_keyboard_buttons
+  SOURCES
+    pebble/kernel/input_buttons.c
+    subsys/input/input.c
+  DEFINES
+    CONFIG_BOARD_T_DECK_PRO
+)

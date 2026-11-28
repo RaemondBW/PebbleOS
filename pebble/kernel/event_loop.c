@@ -262,6 +262,15 @@ static PBL_NOINLINE void prv_minimal_event_handler(PebbleEvent *e) {
       launcher_handle_button_event(e);
       return;
 
+    case PEBBLE_TEXT_ENTRY_KEY_EVENT:
+      if (modal_manager_get_enabled() &&
+          !(modal_manager_get_properties() & ModalProperty_Unfocused)) {
+        e->task_mask |= 1 << PebbleTask_App;
+      } else {
+        app_idle_timeout_refresh();
+      }
+      return;
+
     case PEBBLE_BATTERY_CONNECTION_EVENT: {
       const bool is_connected = e->battery_connection.is_connected;
       battery_state_handle_connection_event(is_connected);

@@ -3,6 +3,8 @@
 
 #include "process_manager.h"
 
+#include <kernel/text_entry.h>
+
 #include "app_install_manager.h"
 #include "app_manager.h"
 #include "pebble_process_md.h"
@@ -620,6 +622,9 @@ void process_manager_process_cleanup(PebbleTask task) {
   PBL_ASSERTN(context->safe_to_kill);
 
   PBL_LOG_DBG("%s is getting cleaned up", pebble_task_get_name(task));
+  if (task == PebbleTask_App) {
+    text_entry_reset();
+  }
 
   // Shutdown services that may be running. Do this before we destroy the task and clear the queue
   // just in case other services are still in flight.

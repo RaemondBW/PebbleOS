@@ -7,6 +7,9 @@ config PLATFORM_NAME
 config PLATFORM_ABI
     default "xtensa"
 
+config PLATFORM_TOUCH
+    default y
+
 config PLATFORM_DISPLAY_WIDTH
     default 240
 

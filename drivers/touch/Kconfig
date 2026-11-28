@@ -17,6 +17,12 @@ config TOUCH_SHELL
       The touch shell command, to inspect the touchscreen and hold it
       powered up.
 
+config TOUCH_CST328
+    bool "Hynitron CST328"
+    default y
+    depends on DT_HAS_HYNITRON_CST328_ENABLED
+    select I2C
+
 config TOUCH_CST816
     bool "Hynitron CST816"
     default y

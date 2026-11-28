@@ -580,6 +580,11 @@ void touch_nav_state_init(TouchNavState *state, RecognizerManager *manager,
       state->widget_swipe_storage, prv_widget_recognizer_event, state, TOUCH_NAV_WIDGET_SWIPE_MASK);
   recognizer_set_touch_filter(state->widget_tap, prv_widget_touch_filter);
   recognizer_set_touch_filter(state->widget_pan, prv_widget_touch_filter);
+#ifdef CONFIG_PLATFORM_TDECKPRO
+  // Only the system's Back gesture starts at the edge. App recognizers keep the whole canvas.
+  swipe_recognizer_restrict_right_to_left_edge(state->swipe, 20);
+  swipe_recognizer_restrict_right_to_left_edge(state->widget_swipe, 20);
+#endif
   recognizer_set_touch_filter(state->widget_swipe, prv_widget_touch_filter);
 
   RecognizerList *global_list = manager->global_list;

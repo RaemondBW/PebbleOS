@@ -2,6 +2,7 @@
 
 console_uart: usb_serial_jtag
 display: display
+touch: touchscreen
 flash: flash0
 rtc:
   symbol: RETAINED_RTC

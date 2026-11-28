@@ -38,6 +38,7 @@ struct SwipeRecognizerData {
   // Recognizer config
   struct {
     uint8_t direction_mask;
+    uint8_t left_edge_width;
   } config;
 
   // Gesture state
@@ -183,7 +184,11 @@ static void prv_handle_touch_event(Recognizer *recognizer, const TouchEvent *tou
       const bool has_clear_major = (major > 0) && ((minor * 2) <= major);
 
       const SwipeDirection direction = prv_direction_from_delta(total_delta);
-      const bool direction_allowed = (data->config.direction_mask & direction) != 0;
+      const bool inside_edge = data->state.touch_down_point.x >= 0 &&
+                               data->state.touch_down_point.x < data->config.left_edge_width;
+      const bool direction_allowed =
+          (data->config.direction_mask & direction) &&
+          (direction != SwipeDirection_Right || !data->config.left_edge_width || inside_edge);
 
       if (long_enough && fast_enough && has_clear_major && direction_allowed) {
         data->state.direction = direction;
@@ -232,6 +237,13 @@ Recognizer *swipe_recognizer_init_static(void *storage, RecognizerEventCb event_
 
   return recognizer_init_static_with_data(storage, &s_swipe_recognizer_impl, &data, sizeof(data),
                                           event_cb, user_data);
+}
+
+void swipe_recognizer_restrict_right_to_left_edge(Recognizer *recognizer, uint8_t width) {
+  SwipeRecognizerData *data = recognizer_get_impl_data(recognizer, &s_swipe_recognizer_impl);
+  if (data) {
+    data->config.left_edge_width = width;
+  }
 }
 
 const SwipeRecognizerData *swipe_recognizer_get_data(const Recognizer *recognizer) {

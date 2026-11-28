@@ -15,12 +15,33 @@
 		stdout-path = &usb_serial_jtag;
 	};
 
+	gpio-keys {
+		compatible = "gpio-keys";
+		button-back {
+			label = "Back";
+			gpios = <&gpio 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+			linux,code = <KEY_BACK>;
+			debounce-interval = <20>;
+		};
+	};
+
 	i2c_periph: i2c {
 		compatible = "i2c-gpio";
 		#address-cells = <1>;
 		#size-cells = <0>;
 		sda-gpios = <&gpio 13 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
 		scl-gpios = <&gpio 14 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+
+		touchscreen: touchscreen@1a {
+			compatible = "hynitron,cst328";
+			reg = <0x1a>;
+			interrupt-parent = <&gpio>;
+			interrupts = <12 IRQ_TYPE_EDGE_FALLING>;
+			irq-gpios = <&gpio 12 GPIO_PULL_UP>;
+			reset-gpios = <&gpio 45 GPIO_ACTIVE_LOW>;
+			touchscreen-size-x = <240>;
+			touchscreen-size-y = <320>;
+		};
 
 		keyboard@34 {
 			compatible = "ti,tca8418";
@@ -29,11 +50,42 @@
 			interrupts = <15 IRQ_TYPE_EDGE_FALLING>;
 			keypad,num-rows = <4>;
 			keypad,num-columns = <10>;
-			// U, D, Backspace and Enter in the T-Deck Pro matrix.
-			linux,keymap = <((0 << 24) | (6 << 16) | KEY_UP)
-					((1 << 24) | (2 << 16) | KEY_DOWN)
-					((1 << 24) | (9 << 16) | KEY_BACK)
-					((2 << 24) | (9 << 16) | KEY_SELECT)>;
+			// TCA8418 column zero is the rightmost populated key in each row.
+			linux,keymap = <MATRIX_KEY(0, 0, KEY_P)
+					MATRIX_KEY(0, 1, KEY_O)
+					MATRIX_KEY(0, 2, KEY_I)
+					MATRIX_KEY(0, 3, KEY_U)
+					MATRIX_KEY(0, 4, KEY_Y)
+					MATRIX_KEY(0, 5, KEY_T)
+					MATRIX_KEY(0, 6, KEY_R)
+					MATRIX_KEY(0, 7, KEY_E)
+					MATRIX_KEY(0, 8, KEY_W)
+					MATRIX_KEY(0, 9, KEY_Q)
+					MATRIX_KEY(1, 0, KEY_BACKSPACE)
+					MATRIX_KEY(1, 1, KEY_L)
+					MATRIX_KEY(1, 2, KEY_K)
+					MATRIX_KEY(1, 3, KEY_J)
+					MATRIX_KEY(1, 4, KEY_H)
+					MATRIX_KEY(1, 5, KEY_G)
+					MATRIX_KEY(1, 6, KEY_F)
+					MATRIX_KEY(1, 7, KEY_D)
+					MATRIX_KEY(1, 8, KEY_S)
+					MATRIX_KEY(1, 9, KEY_A)
+					MATRIX_KEY(2, 0, KEY_ENTER)
+					MATRIX_KEY(2, 1, KEY_DOLLAR)
+					MATRIX_KEY(2, 2, KEY_M)
+					MATRIX_KEY(2, 3, KEY_N)
+					MATRIX_KEY(2, 4, KEY_B)
+					MATRIX_KEY(2, 5, KEY_V)
+					MATRIX_KEY(2, 6, KEY_C)
+					MATRIX_KEY(2, 7, KEY_X)
+					MATRIX_KEY(2, 8, KEY_Z)
+					MATRIX_KEY(2, 9, KEY_LEFTALT)
+					MATRIX_KEY(3, 0, KEY_RIGHTSHIFT)
+					MATRIX_KEY(3, 1, KEY_LEFTMETA)
+					MATRIX_KEY(3, 2, KEY_SPACE)
+					MATRIX_KEY(3, 3, KEY_MICMUTE)
+					MATRIX_KEY(3, 4, KEY_LEFTSHIFT)>;
 		};
 	};
 

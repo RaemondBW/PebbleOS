@@ -129,6 +129,7 @@ typedef enum {
   //! schedule. Only emitted on changes of \ref system_theme_is_dark_mode.
   PEBBLE_DARK_MODE_CHANGE_EVENT,
 
+  PEBBLE_TEXT_ENTRY_KEY_EVENT,
   PEBBLE_NUM_EVENTS
 } PebbleEventType;
 
@@ -689,6 +690,11 @@ typedef struct PBL_PACKED PBL_ALIGNED(sizeof(void *)) {
     } render;
     PebblePanicEvent panic;
     PebbleButtonEvent button;
+    struct {
+      uint32_t session;
+      uint16_t code;
+      bool pressed;
+    } text_entry_key;
     PebbleSysNotificationEvent sys_notification;
     // TODO: kill these old events
     PebbleBatteryStateChangeEvent battery_state;

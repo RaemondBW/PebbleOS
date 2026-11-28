@@ -1,8 +1,8 @@
 # PebbleOS on the LilyGO T-Deck Pro
 
-Use the `t_deck_pro` firmware board and `tdeckpro` native Xtensa app target. The 240 × 320 GDEQ031T10 panel uses the UC8253 controller. The driver uses the software reset, factory waveform and differential partial-update sequence validated by Newton-re. The Cyberdeck TCA8418 driver scans the T-Deck matrix. Press **U** for Up, **D** for Down, **Enter** for Select and **Backspace** for Back.
+Use the `t_deck_pro` firmware board and `tdeckpro` native Xtensa app target. The 240 × 320 GDEQ031T10 panel uses the UC8253 controller. The driver uses the software reset, factory waveform and differential partial-update sequence validated by Newton-re. The Cyberdeck TCA8418 driver scans the 35-key T-Deck matrix. The right-side rocker has two contacts. The upper BOOT contact is GPIO0 and acts as Back in PebbleOS. The lower contact is wired to hardware reset. Press **Enter** or tap the selected menu item for Select. Outside the editor, **U**, **D**, and **Backspace** also provide navigation. [LilyGO’s hardware reference](https://github.com/Xinyuan-LilyGO/T-Deck-Pro/tree/master/hardware)
 
-This bring-up covers USB, the monochrome panel, keyboard navigation, native applications and the BLE companion protocol. Touch, text entry, charger telemetry, GPS, LoRa, cellular and microSD need additional integration. The display sequence is for the original T-Deck Pro with the GDEQ031T10 panel.
+The CST328 touchscreen supports PebbleOS touch navigation. To go back, start a rightward swipe within the leftmost 20 pixels. An interior swipe remains available to app gesture handlers. Charger telemetry, GPS, LoRa, cellular and microSD need additional integration. The display sequence is for the original T-Deck Pro with the GDEQ031T10 panel.
 
 ## Build, back up and flash over USB
 
@@ -24,9 +24,18 @@ pbl run -b build-t-deck --tty "$PORT" --resources
 
 For subsequent PebbleOS updates, run only the last command. To return to the previous firmware and its data, use the complete backup from the same device with `esptool --chip esp32s3 --port "$PORT" write-flash 0 t-deck-pro-backup.bin`.
 
+## Notes and the OS text editor
+
+Open **Notes** from the Launcher. It has six local notes of up to 1,023 characters each. Open one with Enter and type on the keyboard. Changes are saved with **Shift+Enter**. Back leaves the editor without saving. Clearing the note and saving makes its slot empty.
+
+- **Space** corrects an unrecognized lowercase word when one likely spelling is sufficiently ahead of the other candidates. **Backspace** immediately after the correction restores what you typed. Known words, capitalized names, numbers, URLs and mixed punctuation are left alone.
+- **Alt+Space** cycles the suggestions at the bottom of the editor. **Alt+Enter** inserts the highlighted suggestion. **Enter** starts a new line, **Sym+J/L** moves the caret, and **Alt** or **Sym** selects the printed number and punctuation layer.
+
+The en-US prototype stores 4,096 frequency-ranked words in roughly 30 KiB of read-only flash. It looks up prefixes and checks one insertion, deletion, substitution or adjacent transposition. It uses a frequency gap to avoid ambiguous substitutions. A single word list fits the device’s memory budget and runs locally. Context-sensitive prediction, a personal dictionary and other languages are future work. The dictionary data is derived from [SymSpell’s MIT-licensed frequency list](https://github.com/wolfgarbe/SymSpell/blob/91fe939e9c1259813ee817e95239629c5badf8ec/SymSpell/frequency_dictionary_en_82_765.txt). [AOSP LatinIME suggestion ranking](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/)
+
 ## Apps and the phone
 
-Pair in **Devices → Add Watch** in the [public MobileApp fork](https://github.com/ericmigi/mobileapp/tree/codex/xteink-pro-companion). It identifies the device as **LilyGO T-Deck Pro** and selects the `tdeckpro` binary from compatible PBWs. Export the SDK with `pbl sdk 4.47-tdeckpro --board t_deck_pro --tarball -b build-t-deck-sdk`. Use `tdeckpro` in the app’s `targetPlatforms` and build with that SDK.
+Download [mobile-profile.json](mobile-profile.json) to the phone and import it with **Devices → Import profile**. Then pair in **Devices → Add Watch** in the [public MobileApp fork](https://github.com/ericmigi/mobileapp/tree/codex/xteink-pro-companion). It identifies the device as **LilyGO T-Deck Pro** and selects the `tdeckpro` binary from compatible PBWs. Export the SDK with `pbl sdk 4.47-tdeckpro --board t_deck_pro --tarball -b build-t-deck-sdk`. Use `tdeckpro` in the app’s `targetPlatforms` and build with that SDK.
 
 For USB app installation, run:
 

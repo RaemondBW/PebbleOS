@@ -594,3 +594,7 @@ pbl_clar_test(test_option_menu_window
   OVERRIDES dummy_board
   TEST_IMAGES
 )
+
+pbl_clar_test(test_text_entry_completion
+  SOURCES pebble/applib/ui/text_entry/completion.c
+)

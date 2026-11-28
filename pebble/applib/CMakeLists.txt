@@ -43,6 +43,10 @@ else()
   list(APPEND excl touch_service.c)
 endif()
 
+if(NOT CONFIG_BOARD_T_DECK_PRO OR CONFIG_RECOVERY_FW)
+  list(APPEND excl ui/text_entry)
+endif()
+
 file(GLOB_RECURSE sources CONFIGURE_DEPENDS *.c)
 pbl_filter_sources(sources EXCLUDE ${excl})
 
