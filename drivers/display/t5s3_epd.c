@@ -358,16 +358,47 @@ static int prv_power_on(const struct pbl_display_t5s3_epd *epd) {
   return 0;
 }
 
+// A write to the PMIC or expander that does not land leaves the drive rails up, which slowly
+// darkens the panel's whites: retry each, and say so if one never lands
+static int prv_write_retry(const struct pbl_i2c_dev *dev, uint8_t reg, uint8_t val) {
+  int ret = 0;
+
+  for (uint32_t i = 0U; i < 5U; i++) {
+    ret = pbl_i2c_reg_write_byte(dev, reg, val);
+    if (ret == 0) {
+      break;
+    }
+    pbl_sleep_ms(1U);
+  }
+  return ret;
+}
+
 static void prv_power_off(const struct pbl_display_t5s3_epd *epd) {
   struct pbl_display_t5s3_epd_state *s = epd->state;
 
   if (!s->powered) {
     return;
   }
-  (void)pbl_i2c_reg_write_byte(&epd->pmic, TPS_ENABLE, 0U);
-  (void)prv_pca_write(epd, s->expander_out & ~(PCA_OE | PCA_MODE | PCA_PWRUP | PCA_VCOM));
+  // Rails off first, and give them a moment to fall before the enables; sleep discharges them
+  int ret = prv_write_retry(&epd->pmic, TPS_ENABLE, 0U);
+  if (ret != 0) {
+    PBL_LOG_WRN("panel power off: PMIC %d", ret);
+  }
+  pbl_sleep_ms(2U);
+
+  s->expander_out &= (uint8_t)~(PCA_OE | PCA_MODE | PCA_PWRUP | PCA_VCOM);
+  ret = prv_write_retry(&epd->expander, PCA_OUTPUT1, s->expander_out);
   pbl_sleep_ms(1U);
-  (void)prv_pca_write(epd, s->expander_out & ~PCA_WAKEUP);
+  s->expander_out &= (uint8_t)~PCA_WAKEUP;
+  if (ret == 0) {
+    ret = prv_write_retry(&epd->expander, PCA_OUTPUT1, s->expander_out);
+  }
+  if (ret != 0) {
+    PBL_LOG_WRN("panel power off: expander %d", ret);
+  }
+
+  // Nothing drives the unpowered panel's gate and source drivers
+  prv_lo(s_ckv | s_spv | s_le | s_sph);
   s->powered = false;
 }
 

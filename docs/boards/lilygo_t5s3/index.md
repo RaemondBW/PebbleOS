@@ -34,7 +34,9 @@ it from the SoC, with timing and power sequencing taken from
   pixel, out on the 8-bit bus by GDMA; GPIOs drive SPH, LE, SPV and CKV.
 - The TPS65185 PMIC makes the drive voltages. Its enables and PWR_GOOD are on
   the PCA9555 expander's port 1. The panel is powered down after
-  `power-off-idle-ms` without an update.
+  `power-off-idle-ms` (1.5 s) without an update: the PMIC's rails first, by a
+  write that is retried until it lands, then its enables and wake line, and
+  the row timing lines are left low.
 - The driver keeps a 1-bit record of what the glass shows (48 KB of internal
   SRAM) and drives only pixels that change. A pass builds gate rows eight at a
   time from 8 × 8 transposed blocks of the framebuffer, so no full-panel drive
