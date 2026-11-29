@@ -358,11 +358,17 @@ GSize process_metadata_get_app_framebuffer_size(const PebbleProcessMd *md) {
   const PebblePlatformInfo *platform_info = process_metadata_get_platform_info(md);
 
 #ifdef CONFIG_WATCHFACE_BEZEL
-  // Watchfaces get the classic size, but for those built for this display or every display
+  // Watchfaces get the classic size, but for those built for this display or every display,
+  // and those built for a larger display than the classic one that this display can show
   const bool built_for_display =
-      platform_info && ((platform_info->flags & PROCESS_PLATFORM_INFO_FLAG_FLEXIBLE) ||
-                        ((platform_info->display_width == PBL_DISPLAY_WIDTH) &&
-                         (platform_info->display_height == PBL_DISPLAY_HEIGHT)));
+      platform_info &&
+      ((platform_info->flags & PROCESS_PLATFORM_INFO_FLAG_FLEXIBLE) ||
+       ((platform_info->display_width == PBL_DISPLAY_WIDTH) &&
+        (platform_info->display_height == PBL_DISPLAY_HEIGHT)) ||
+       ((platform_info->display_shape == PLATFORM_DISPLAY_SHAPE_RECT) &&
+        (platform_info->display_width > 144) && (platform_info->display_height > 168) &&
+        prv_app_display_fits(
+            GSize(platform_info->display_width, platform_info->display_height), false)));
   if (md->process_type == ProcessTypeWatchface && !built_for_display &&
       prv_app_display_fits(GSize(144, 168), false)) {
     return GSize(144, 168);
