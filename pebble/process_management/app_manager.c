@@ -10,6 +10,7 @@
 #include <pbl/analytics/analytics.h>
 #include <pbl/i18n/i18n.h>
 #include <pbl/kernel/assert.h>
+#include <pbl/kernel/extram.h>
 #include <pbl/kernel/fatal.h>
 #include <pbl/kernel/malloc.h>
 #include <pbl/kernel/mutex.h>
@@ -397,8 +398,19 @@ static bool prv_app_start(const PebbleProcessMd *app_md, const void *args,
   // Don't fuzz 3rd party app heaps because likely many of them rely on accessing free'd memory
   bool enable_heap_fuzzing = (sdk_type == ProcessAppSDKType_System);
   struct pbl_heap *app_heap = app_state_get_heap();
-  PBL_LOG_DBG("App heap init %p %p", app_segment.start, app_segment.end);
-  pbl_heap_init(app_heap, app_segment.start, app_segment.end, enable_heap_fuzzing);
+  void *heap_start = app_segment.start;
+  void *heap_end = app_segment.end;
+#if CONFIG_APP_HEAP_EXTRAM_SIZE != 0
+  // A heap in external RAM is larger, and leaves the segment to the code
+  size_t extram_size;
+  uint8_t *extram = pbl_extram_get(&extram_size);
+  if (extram != nullptr && extram_size >= CONFIG_APP_HEAP_EXTRAM_SIZE) {
+    heap_start = extram;
+    heap_end = extram + CONFIG_APP_HEAP_EXTRAM_SIZE;
+  }
+#endif
+  PBL_LOG_DBG("App heap init %p %p", heap_start, heap_end);
+  pbl_heap_init(app_heap, heap_start, heap_end, enable_heap_fuzzing);
   pbl_heap_set_lock(app_heap, (struct pbl_heap_lock){.lock = prv_heap_lock});
   process_heap_set_exception_handlers(app_heap, app_md);
 
