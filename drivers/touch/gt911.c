@@ -35,6 +35,8 @@ struct gt911 {
   struct pbl_gpio reset;
   const struct pbl_regulator *supply;
   struct gt911_state *state;
+  uint16_t offset_x;
+  uint16_t offset_y;
 };
 
 struct gt911_state {
@@ -98,6 +100,9 @@ static void prv_read_frame(struct pbl_work *work) {
   if (down) {
     uint16_t x = point[0] | ((uint16_t)point[1] << 8);
     uint16_t y = point[2] | ((uint16_t)point[3] << 8);
+    // The display can sit inside the digitizer's area: count from its corner
+    x = x > dev->offset_x ? (uint16_t)(x - dev->offset_x) : 0U;
+    y = y > dev->offset_y ? (uint16_t)(y - dev->offset_y) : 0U;
     s->x = PBL_MIN(x, dev->touch.props.size_x - 1U);
     s->y = PBL_MIN(y, dev->touch.props.size_y - 1U);
   }
@@ -200,13 +205,16 @@ static const struct pbl_touch_ops s_ops = {
   .disable = prv_set_touch,
 };
 
-#define PBL_GT911_DEFINE(sym, bus, address, intr, int_gpio, rst_gpio, rail, width, height)         \
+#define PBL_GT911_DEFINE(sym, bus, address, intr, int_gpio, rst_gpio, rail, width, height, off_x,   \
+                         off_y)                                                                    \
+  static_assert(2 * (off_x) < (width) && 2 * (off_y) < (height), "offset inside the digitizer");  \
   PBL_TOUCH_STATE_DEFINE(sym);                                                                     \
   static struct gt911_state sym##_gt911_state;                                                     \
   PBL_DEVICE_INSTANCE(sym, struct gt911, struct pbl_touch, touch) {                                \
-    .touch = PBL_TOUCH_INIT(sym, "gt911", &(bus)->dev, &s_ops, .size_x = width, .size_y = height), \
+    .touch = PBL_TOUCH_INIT(sym, "gt911", &(bus)->dev, &s_ops, .size_x = (width) - 2 * (off_x),    \
+                            .size_y = (height) - 2 * (off_y)),                                     \
     .i2c = PBL_I2C_DEV(bus, address), .irq = intr, .int_pin = int_gpio, .reset = rst_gpio,         \
-    .supply = rail, .state = &sym##_gt911_state,                                                   \
+    .supply = rail, .state = &sym##_gt911_state, .offset_x = (off_x), .offset_y = (off_y),         \
   }
 
 #include PBL_DT_INSTANCES(goodix_gt911)

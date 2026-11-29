@@ -15,3 +15,7 @@ args:
     default: nullptr
   - prop: touchscreen-size-x
   - prop: touchscreen-size-y
+  - prop: touchscreen-offset-x
+    default: 0
+  - prop: touchscreen-offset-y
+    default: 0
