@@ -31,4 +31,8 @@ pbl_library_sources(
   intmatrix.c
 )
 pbl_library_sources_ifdef(CONFIG_CRC retained.c)
+pbl_library_sources_ifdef(CONFIG_SOC_ESP32S3_PSRAM psram.c)
+if(CONFIG_SOC_ESP32S3_PSRAM AND CONFIG_SHELL)
+  pbl_library_sources(psram_shell.c)
+endif()
 pbl_library_sources_ifdef(CONFIG_BOARD_XTEINK_X4_PRO cpu_pll.c power_off.c)

@@ -19,6 +19,9 @@
 #include <hardware/esp32s3_system.h>
 #include <hardware/esp32s3_wdt.h>
 
+#ifdef CONFIG_SOC_ESP32S3_PSRAM
+#include "psram.h"
+#endif
 #ifdef CONFIG_BOARD_XTEINK_X4_PRO
 #include "cpu_pll.h"
 #include "power_off.h"
@@ -152,6 +155,11 @@ void pbl_soc_early_init(void) {
   pbl_writel(RTC_STORE_VAL(apb_hz >> 12), RTC_CNTL(STORE5));
 
   ROM_ETS_INSTALL_PUTC1(prv_rom_putc);
+
+#ifdef CONFIG_SOC_ESP32S3_PSRAM
+  // Before anything is allocated there; esp32s3_psram tells how it went
+  (void)esp32s3_psram_init();
+#endif
 
   watchdog_init();
   watchdog_start();

@@ -14,3 +14,11 @@ config SOC_ESP32S3_OCTAL_MEMORY
     bool
     help
       The memory bus occupies GPIO26 through GPIO37 on this board.
+
+config SOC_ESP32S3_PSRAM
+    bool "Octal PSRAM"
+    default y if BOARD_LILYGO_T5S3
+    depends on SOC_ESP32S3_OCTAL_MEMORY
+    help
+      Bring up the octal PSRAM of an ESP32-S3R8 at early init, at the
+      flash's clock, and map it on the data bus after the flash.
