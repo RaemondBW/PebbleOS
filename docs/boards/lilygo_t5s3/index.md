@@ -56,9 +56,10 @@ it from the SoC, with timing and power sequencing taken from
   `settle-ms` of the last update, as an animation's frames are, is fast:
   `fast-passes` (5) darkens or whitens and no darkening first, so nothing
   flashes while scrolling (56 ms for a menu step). Once input and updates have been
-  quiet for `settle-ms` (0.4 s), the rows those updates changed get `clean-passes`
-  (6) that drive each pixel further toward what it shows, black darker and
-  white whiter, again with no flash. A new frame stops the clean between
+  quiet for `settle-ms` (0.4 s), the whole panel gets `clean-passes` (8) that
+  drive each pixel further toward what it shows, black darker and white
+  whiter, again with no flash. The same runs every `idle-refresh-s` (3 min)
+  while nothing changes, as whites the driver does not touch drift grey. A new frame stops the clean between
   passes.
 - A watchface's first frame drives every pixel, to clean the screen it
   replaces.

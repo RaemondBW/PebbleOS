@@ -35,8 +35,10 @@ args:
   - prop: fast-passes
     default: 5
   - prop: clean-passes
-    default: 6
+    default: 8
   - prop: interact-ms
     default: 1500
   - prop: settle-ms
     default: 400
+  - prop: idle-refresh-s
+    default: 180

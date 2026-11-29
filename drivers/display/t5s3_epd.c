@@ -407,7 +407,7 @@ static void prv_clear_panel(const struct pbl_display_t5s3_epd *epd) {
   static const struct {
     uint8_t pattern;
     uint8_t passes;
-  } phases[] = {{0x55U, 6U}, {0xaaU, 2U}, {0x55U, 4U}, {0xaaU, 8U}};
+  } phases[] = {{0x55U, 6U}, {0xaaU, 2U}, {0x55U, 4U}, {0xaaU, 12U}};
 
   for (uint32_t p = 0U; p < PBL_ARRAY_SIZE(phases); p++) {
     memset(s_fill_row, phases[p].pattern, ROW_BYTES - ROW_PAD);
@@ -525,8 +525,9 @@ static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
   }
 }
 
-// Once input settles, drive the rows fast updates left toward what they show, black darker and
-// white whiter, with no flash. A new frame stops it; it runs again after that one.
+// Once input settles, drive the whole panel toward what it shows, black darker and white
+// whiter, with no flash: what fast updates left, and whites that have sat long enough to drift
+// grey. A new frame stops it; it runs again after that one.
 static void prv_clean(const struct pbl_display_t5s3_epd *epd) {
   struct pbl_display_t5s3_epd_state *s = epd->state;
   struct t5s3_epd_frame *f = &s_frame;
@@ -545,9 +546,7 @@ static void prv_clean(const struct pbl_display_t5s3_epd *epd) {
     .prime = 0U,
     .reinforce = true,
   };
-  const uint16_t y0 = (uint16_t)(s->dirty_y0 & ~7U);
-  const uint16_t y1 = (uint16_t)PBL_MIN((uint32_t)(s->dirty_y1 | 7U), height - 1U);
-  const uint32_t passes = t5s3_epd_discover(f, y0, y1);
+  const uint32_t passes = t5s3_epd_discover(f, 0U, height - 1U);
 
   if (prv_drive(epd, f, passes, true)) {
     s->dirty = false;
@@ -565,13 +564,24 @@ static void prv_thread(void *arg) {
       timeout = PBL_MSEC(idle < epd->settle_ms ? epd->settle_ms - idle : 0U);
     } else if (s->powered) {
       timeout = PBL_MSEC(epd->power_off_ms);
+    } else if (epd->idle_refresh_s != 0U) {
+      timeout = PBL_SEC(epd->idle_refresh_s);
     }
     const int ret = pbl_sem_take(&s->wake, timeout);
     if (ret == -EAGAIN || ret == -EBUSY) {
-      if (!s->dirty) {
+      if (!s->dirty && s->powered) {
         prv_power_off(epd);
-      } else if (prv_quiet(epd) >= epd->settle_ms && prv_power_on(epd) == 0) {
-        prv_clean(epd);
+        continue;
+      }
+      // Asleep for idle-refresh-s: freshen the whites before they drift grey
+      s->dirty = true;
+      if (prv_quiet(epd) >= epd->settle_ms) {
+        if (prv_power_on(epd) == 0) {
+          prv_clean(epd);
+        } else {
+          // Not without power: until the next update powers it
+          s->dirty = false;
+        }
       }
       continue;
     }

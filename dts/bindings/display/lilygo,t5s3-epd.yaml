@@ -110,9 +110,16 @@ properties:
   clean-passes:
     $ref: /schemas/types.yaml#/definitions/uint32
     description:
-      Passes that drive the rows fast updates changed toward what they show,
-      black darker and white whiter, once input has settled.
-    default: 6
+      Passes that drive the whole panel toward what it shows, black darker
+      and white whiter, once input has settled and after idle-refresh-s
+      asleep.
+    default: 8
+
+  idle-refresh-s:
+    description:
+      Time the panel sits unchanged before it is freshened the same way, so
+      its whites do not drift grey. 0 never freshens it.
+    default: 180
 
   interact-ms:
     description: How long after a touch or key press an update is fast.

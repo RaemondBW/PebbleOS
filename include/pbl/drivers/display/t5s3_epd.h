@@ -99,6 +99,8 @@ struct pbl_display_t5s3_epd {
    * frames that keeps an animation fast, in milliseconds.
    */
   uint32_t settle_ms;
+  /** Time asleep after which the whole panel is freshened, in seconds; 0 for never. */
+  uint32_t idle_refresh_s;
 };
 
 /** @cond INTERNAL_HIDDEN */
@@ -131,13 +133,14 @@ extern const struct pbl_display_ops pbl_display_t5s3_epd_ops;
  * @param _fast Passes of an update while the UI is being used.
  * @param _clean Passes cleaning what fast updates left.
  * @param _interact_ms How long after input an update counts as interactive, in milliseconds.
+ * @param _idle_refresh_s Time asleep after which the panel is freshened, in seconds.
  * @param _settle_ms Quiet time after input and frames before the clean, and the most time
  *                   between frames that keeps an animation fast, in milliseconds.
  */
 #define PBL_DISPLAY_T5S3_EPD_DEFINE(sym, _name, _bus, _pmic_addr, _exp_addr, _pins, _sph, _le,     \
                                     _spv, _ckv, _width, _height, _panel_width, _panel_height,      \
                                     _scale, _rotation, _drive, _prime, _pass_us, _off_ms, _fast,   \
-                                    _clean, _interact_ms, _settle_ms)                              \
+                                    _clean, _interact_ms, _settle_ms, _idle_refresh_s)             \
   static_assert((_scale) == PBL_DISPLAY_FRAMEBUFFER_SCALE,                                         \
                 "framebuffer at the panel's resolution");                                          \
   static_assert((_rotation) == 90 || (_rotation) == 270, "panel mounted a quarter turn");          \
@@ -161,7 +164,7 @@ extern const struct pbl_display_ops pbl_display_t5s3_epd_ops;
     .ckv = _ckv, .panel_width = (_panel_width), .panel_height = (_panel_height), .scale = 1U,      \
     .quarter = true, .drive_passes = (_drive), .erase_prime = (_prime), .pass_us = (_pass_us),     \
     .power_off_ms = (_off_ms), .fast_passes = (_fast), .clean_passes = (_clean),                   \
-    .interact_ms = (_interact_ms), .settle_ms = (_settle_ms),                                      \
+    .interact_ms = (_interact_ms), .settle_ms = (_settle_ms), .idle_refresh_s = (_idle_refresh_s), \
   }
 
 /** @} */
