@@ -514,6 +514,10 @@ void compositor_app_render_ready(void) {
                     ? CompositorState_AppAndModal
                     : CompositorState_App;
       prv_send_did_focus_event(true);
+      // A watchface stays up for a long time: on e-paper, clean the screen it replaces
+      if (app_manager_is_watchface_running()) {
+        compositor_display_refresh();
+      }
     }
   }
 

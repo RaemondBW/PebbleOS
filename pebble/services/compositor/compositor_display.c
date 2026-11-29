@@ -445,6 +445,10 @@ static void prv_send(uint16_t y0, uint16_t y1, bool grey, [[maybe_unused]] bool 
 }
 #endif
 
+void compositor_display_refresh(void) {
+  (void)pbl_display_refresh(DISPLAY);
+}
+
 void compositor_display_update(void (*complete)(bool success)) {
   prv_display_update(complete, false);
 }

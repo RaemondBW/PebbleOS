@@ -42,6 +42,9 @@ void compositor_display_prepare_shutdown(void);
  */
 void compositor_display_update(void (*handle_update_complete_cb)(bool success));
 
+//! Drive every pixel of the next update, where the display can, to clean the previous screen
+void compositor_display_refresh(void);
+
 /**
  * @brief Check whether a display update is in progress.
  *
