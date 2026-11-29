@@ -16,6 +16,8 @@
 
 #include <pbl/devicetree.h>
 #include <pbl/drivers/display/t5s3_epd.h>
+#include <pbl/drivers/gpio/esp32c3.h>
+#include <pbl/input/input.h>
 #include <pbl/kernel/delay.h>
 #include <pbl/kernel/mmio.h>
 #include <pbl/kernel/time.h>
@@ -24,6 +26,7 @@
 #include <pbl/util/misc.h>
 
 #include <devicetree/regs.h>
+#include <hardware/esp32c3_gpio.h>
 #include <hardware/esp32s3_system.h>
 
 PBL_LOG_MODULE_DECLARE(driver_display, CONFIG_DRIVER_DISPLAY_LOG_LEVEL);
@@ -128,8 +131,46 @@ static uint32_t prv_scan_rows(const struct pbl_display_t5s3_epd *epd) {
   return epd->panel_width;
 }
 
+// Microseconds from a cycle count kept in 64 bits, so a pass that spans the 32-bit cycle
+// counter's wrap is timed right. Only the panel's thread calls it.
 static uint32_t prv_now_us(void) {
-  return pbl_cycle_get_32() / (pbl_cycles_per_sec() / 1000000U);
+  static uint32_t s_last;
+  static uint64_t s_cycles;
+  const uint32_t now = pbl_cycle_get_32();
+
+  s_cycles += now - s_last;
+  s_last = now;
+  return (uint32_t)(s_cycles / (pbl_cycles_per_sec() / 1000000U));
+}
+
+// The row timing lines are on GPIO32 and above: set and cleared by register, as each of the
+// panel's rows toggles them
+static uintptr_t s_gpio_base;
+static uint32_t s_sph;
+static uint32_t s_le;
+static uint32_t s_spv;
+static uint32_t s_ckv;
+
+static inline void prv_hi(uint32_t mask) {
+  pbl_writel(mask, s_gpio_base + ESP32C3_GPIO_OUT1_W1TS_OFFSET);
+}
+
+static inline void prv_lo(uint32_t mask) {
+  pbl_writel(mask, s_gpio_base + ESP32C3_GPIO_OUT1_W1TC_OFFSET);
+}
+
+static int prv_fast_pins_init(const struct pbl_display_t5s3_epd *epd) {
+  const struct pbl_gpio *pins[] = {&epd->sph, &epd->le, &epd->spv, &epd->ckv};
+  uint32_t *masks[] = {&s_sph, &s_le, &s_spv, &s_ckv};
+
+  for (uint32_t i = 0U; i < PBL_ARRAY_SIZE(pins); i++) {
+    if (pins[i]->port != epd->le.port || pins[i]->pin < 32U) {
+      return -EINVAL;
+    }
+    *masks[i] = PBL_BIT(pins[i]->pin - 32U);
+  }
+  s_gpio_base = PBL_CONTAINER_OF(epd->le.port, const struct pbl_gpio_esp32c3, port)->base;
+  return 0;
 }
 
 static void prv_desc_init(struct dma_desc *d, const uint8_t *buf) {
@@ -139,7 +180,7 @@ static void prv_desc_init(struct dma_desc *d, const uint8_t *buf) {
   d->next = nullptr;
 }
 
-static void prv_lcd_wait(void) {
+static inline void prv_lcd_wait(void) {
   while (pbl_readl(LCD_CAM_BASE + LCD_USER) & LCD_USER_START) {
   }
 }
@@ -186,7 +227,8 @@ static void prv_lcd_init(void) {
 }
 
 // Send one row: start its DMA, latch the previous row and step the gate, then clock it out
-static void prv_row(const struct pbl_display_t5s3_epd *epd, const struct dma_desc *d, bool first) {
+static inline void prv_row(const struct pbl_display_t5s3_epd *epd, const struct dma_desc *d,
+                           bool first) {
   const uintptr_t dma = GDMA_OUT(CONFIG_DISPLAY_T5S3_EPD_DMA_CHANNEL);
 
   prv_lcd_wait();
@@ -197,17 +239,16 @@ static void prv_row(const struct pbl_display_t5s3_epd *epd, const struct dma_des
              dma + GDMA_OUT_LINK);
 
   if (first) {
-    (void)pbl_gpio_set_raw(&epd->spv, false);
-    (void)pbl_gpio_set_raw(&epd->ckv, false);
+    prv_lo(s_spv | s_ckv);
     pbl_busy_wait_us(1U);
-    (void)pbl_gpio_set_raw(&epd->ckv, true);
-    (void)pbl_gpio_set_raw(&epd->spv, true);
+    prv_hi(s_ckv);
+    prv_hi(s_spv);
   } else {
-    (void)pbl_gpio_set_raw(&epd->le, true);
-    (void)pbl_gpio_set_raw(&epd->le, false);
-    (void)pbl_gpio_set_raw(&epd->ckv, false);
+    prv_hi(s_le);
+    prv_lo(s_le);
+    prv_lo(s_ckv);
     pbl_busy_wait_us(1U);
-    (void)pbl_gpio_set_raw(&epd->ckv, true);
+    prv_hi(s_ckv);
   }
 
   pbl_modifyl(0U, LCD_USER_UPDATE | LCD_USER_START, LCD_CAM_BASE + LCD_USER);
@@ -216,10 +257,10 @@ static void prv_row(const struct pbl_display_t5s3_epd *epd, const struct dma_des
 // Latch the last row of a pass
 static void prv_latch(const struct pbl_display_t5s3_epd *epd) {
   prv_lcd_wait();
-  (void)pbl_gpio_set_raw(&epd->ckv, false);
-  (void)pbl_gpio_set_raw(&epd->le, true);
-  (void)pbl_gpio_set_raw(&epd->le, false);
-  (void)pbl_gpio_set_raw(&epd->ckv, true);
+  prv_lo(s_ckv);
+  prv_hi(s_le);
+  prv_lo(s_le);
+  prv_hi(s_ckv);
 }
 
 // A pass of all floats, latched, so no row keeps its last drive
@@ -350,8 +391,8 @@ static void prv_clear_panel(const struct pbl_display_t5s3_epd *epd) {
   memset(s_glass, 0xffU, sizeof(s_glass));
 }
 
-static void prv_drive(const struct pbl_display_t5s3_epd *epd, const struct t5s3_epd_frame *f,
-                      uint32_t passes) {
+PBL_SECTION_RAM static void prv_drive(const struct pbl_display_t5s3_epd *epd,
+                                      const struct t5s3_epd_frame *f, uint32_t passes) {
   const uint32_t rows = prv_scan_rows(epd);
   const uint32_t first = (epd->panel_width - f->width) / 2U;
 
@@ -433,6 +474,19 @@ static void prv_thread(void *arg) {
   }
 }
 
+// A touch or a press is about to change the screen: bring the drive voltages up while the UI
+// draws, rather than after, so the first update after an idle spell does not wait for them
+static struct pbl_display_t5s3_epd_state *s_input_state;
+
+static void prv_input_cb(const struct pbl_input_event *evt, void *user_data) {
+  struct pbl_display_t5s3_epd_state *s = s_input_state;
+
+  if (s != nullptr && s->ready && !s->powered && evt->type == PBL_INPUT_EV_KEY && evt->value) {
+    pbl_sem_give(&s->wake);
+  }
+}
+PBL_INPUT_CALLBACK_DEFINE(prv_input_cb, nullptr);
+
 static int prv_init(const struct pbl_display *disp) {
   const struct pbl_display_t5s3_epd *epd = prv_epd(disp);
   struct pbl_display_t5s3_epd_state *s = epd->state;
@@ -469,6 +523,10 @@ static int prv_init(const struct pbl_display *disp) {
     return ret;
   }
 
+  ret = prv_fast_pins_init(epd);
+  if (ret != 0) {
+    return ret;
+  }
   prv_lcd_init();
   t5s3_epd_luts_init();
 
@@ -492,6 +550,7 @@ static int prv_init(const struct pbl_display *disp) {
   // The panel shows whatever was last on it: start from white
   pbl_sem_give(&s->wake);
   s->ready = true;
+  s_input_state = s;
 
   return 0;
 }

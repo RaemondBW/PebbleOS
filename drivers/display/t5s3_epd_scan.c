@@ -5,6 +5,8 @@
 
 #include <string.h>
 
+#include <pbl/kernel/section.h>
+
 #define MAX_GROUPS (sizeof(((struct t5s3_epd_frame *)0)->lo) / sizeof(uint16_t))
 
 // Eight pixels as two panel bytes, the first byte in the high half and each byte's first pixel
@@ -88,8 +90,10 @@ void t5s3_epd_codes(const struct t5s3_epd_frame *f, uint32_t pass, struct t5s3_e
   codes->white = (uint16_t)(white * 0x5555U);
 }
 
-void t5s3_epd_build_group(const struct t5s3_epd_frame *f, const struct t5s3_epd_codes *codes,
-                          uint32_t group, uint8_t *rows, uint32_t row_bytes) {
+// Runs for every group of every pass, with the row before it on the wire: from RAM
+PBL_SECTION_RAM void t5s3_epd_build_group(const struct t5s3_epd_frame *f,
+                                          const struct t5s3_epd_codes *codes, uint32_t group,
+                                          uint8_t *rows, uint32_t row_bytes) {
   const uint32_t groups = f->width / 8U;
   const uint32_t k = f->flip ? groups - 1U - group : group;
   const uint32_t y_off = (f->scan_width - f->height) / 2U;

@@ -19,6 +19,8 @@ elseif(CONFIG_DISPLAY_SSD1677)
   list(APPEND sources ssd1677.c)
 elseif(CONFIG_DISPLAY_T5S3_EPD)
   list(APPEND sources t5s3_epd.c t5s3_epd_scan.c)
+  # The scan runs inside a fixed pass period: optimize it for speed
+  set_source_files_properties(t5s3_epd.c t5s3_epd_scan.c PROPERTIES COMPILE_OPTIONS -O2)
 endif()
 pbl_library()
 pbl_library_sources(${sources})
