@@ -20,7 +20,11 @@ The Pebble firmware runs as xteinkx4pro, with a larger screen than the X4 Pro:
 in portrait (540 × 960) but for two columns at each side. The larger
 framebuffers come out of the app's segment, which holds 34 KiB of code here
 rather than 62 KiB; an app's heap is 512 KiB of the board's PSRAM instead. Native Xtensa apps built for xteinkx4pro run, laid out for the size
-they are given. Samsa (ARM apps) is off for now. The BOOT button is Back, the capacitive Home
+they are given. Store ARM apps (Aplite, Diorite, Flint) run through Samsa, at
+their own size centred in a white frame: its tables and arenas are in PSRAM
+after the app heap, which the ARM code reaches at 0x21000000, and its 8 KiB
+host stack comes out of what the code leaves of the segment (in internal
+SRAM, as flash writes run on it with the caches off). The BOOT button is Back, the capacitive Home
 key below the display is Select, and Up and Down are touch gestures. The charger, backlight, sensors, vibration and microphone
 are simulated.
 
@@ -113,5 +117,7 @@ release BOOT.
   buffers stay in internal SRAM, which the scan reads every pass. Faster
   PSRAM (80 MHz, with timing tuning), and per-pixel drive state there.
 - Grey: fills, spans and palettized images take a 4 × 4 ordered dither at
-  the panel's resolution (`FRAMEBUFFER_SCALE2_FINE_DITHER`). Samsa is still
-  off.
+  the panel's resolution (`FRAMEBUFFER_SCALE2_FINE_DITHER`).
+- Samsa: ARM apps whose code and stack leave less than 8 KiB of the 38 KiB
+  segment do not start ("No room for the runtime's stack"); ARM workers do
+  not have room for a host stack either.

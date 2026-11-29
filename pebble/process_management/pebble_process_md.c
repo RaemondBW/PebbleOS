@@ -4,6 +4,7 @@
 #include "pebble_process_md.h"
 
 #include "process_loader.h"
+#include "process_runtime.h"
 
 #include <string.h>
 
@@ -336,7 +337,7 @@ bool process_metadata_runs_natively(const PebbleProcessMd *md) {
 bool process_metadata_abi_supported(const PebbleProcessMd *md) {
 #ifdef CONFIG_SAMSA
   if (process_metadata_get_abi(md) == PLATFORM_ABI_ARMV7M) {
-    return true;
+    return process_runtime_runs_arm();
   }
 #endif
   return process_metadata_runs_natively(md);

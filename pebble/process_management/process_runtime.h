@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -28,3 +29,7 @@ void process_runtime_run(const PebbleProcessMd *app_md, PebbleTask task, void *e
 //! The size of a stack the runtime needs besides the process's own, for itself
 //! and the firmware it calls, or 0 when it runs on the process's stack.
 size_t process_runtime_host_stack_size(const PebbleProcessMd *app_md);
+
+//! Whether the runtime can run ARM processes now: one that keeps them in
+//! external RAM cannot without it.
+bool process_runtime_runs_arm(void);

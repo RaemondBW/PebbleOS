@@ -5,6 +5,7 @@
 
 #include <inttypes.h>
 
+#include <pbl/kernel/assert.h>
 #include <pbl/logging/logging.h>
 #include <pbl/util/size.h>
 
@@ -12,6 +13,10 @@
 #include <process_management/pebble_process_md.h>
 #include <process_management/process_manager.h>
 #include <process_management/process_runtime.h>
+
+#ifdef CONFIG_SAMSA_EXTRAM
+#include <pbl/kernel/extram.h>
+#endif
 
 PBL_LOG_MODULE_DEFINE(samsa, CONFIG_SAMSA_LOG_LEVEL);
 
@@ -34,6 +39,9 @@ extern char __WORKER_RAM_end__[];
 #define APP_ARENA_SIZE      CONFIG_SAMSA_APP_ARENA_SIZE
 #define WORKER_SCRATCH_SIZE CONFIG_SAMSA_WORKER_SCRATCH_SIZE
 #define WORKER_ARENA_SIZE   CONFIG_SAMSA_WORKER_ARENA_SIZE
+
+// Where the app sees its heap when the heap is in external RAM
+#define APP_EXTRAM_HEAP_BASE UINT32_C(0x21000000)
 
 // App views of host objects (shadows, in scratch) and host copies of app
 // objects (in the arena), for types laid out differently.
@@ -61,7 +69,14 @@ typedef struct {
   size_t arena_size;
 
   SamsaCpu cpu;
+#ifdef CONFIG_SAMSA_EXTRAM
+  // Its RAM, the SDK table, its scratch, and its heap in external RAM
+  SamsaRegion regions[4];
+  uint8_t *extram_heap;
+  uint32_t extram_heap_size;
+#else
   SamsaRegion regions[3];
+#endif
 #if defined(CONFIG_SAMSA_BIND_SDK_DISPATCH) && defined(SAMSA_INSTRUCTION_HOOK)
   SamsaHook hooks[2];
   bool checked_sdk_dispatch;
@@ -93,6 +108,72 @@ typedef struct {
   bool retaining;
 } Process;
 
+#ifdef CONFIG_SAMSA_EXTRAM
+// The processes and what they keep of firmware objects, after the app heap in external RAM
+typedef struct {
+  Process processes[2];
+  uint8_t app_scratch[APP_SCRATCH_SIZE] __attribute__((aligned(8)));
+  uint8_t app_arena[APP_ARENA_SIZE] __attribute__((aligned(16)));
+  uint8_t worker_scratch[WORKER_SCRATCH_SIZE] __attribute__((aligned(8)));
+  uint8_t worker_arena[WORKER_ARENA_SIZE] __attribute__((aligned(16)));
+} SamsaExtram;
+
+static SamsaExtram *s_extram;
+
+//! Lay out the processes in external RAM, the first time a process is set up.
+static bool prv_extram_init(void) {
+  if (s_extram) {
+    return true;
+  }
+  size_t size;
+  uint8_t *const base = pbl_extram_get(&size);
+  if (!base || size < CONFIG_APP_HEAP_EXTRAM_SIZE + sizeof(SamsaExtram)) {
+    return false;
+  }
+  SamsaExtram *const ext = (SamsaExtram *)(base + CONFIG_APP_HEAP_EXTRAM_SIZE);
+  memset(ext, 0, sizeof(*ext));
+  ext->processes[0] = (Process){
+    .name = "App",
+    .task = PebbleTask_App,
+    .ram = __APP_RAM__,
+    .ram_end = __APP_RAM_end__,
+    .ram_base = UINT32_C(0x20000000),
+    .scratch_base = UINT32_C(0x30000000),
+    .handles_base = UINT32_C(0x40000000),
+    .scratch = ext->app_scratch,
+    .scratch_size = sizeof(ext->app_scratch),
+    .arena = ext->app_arena,
+    .arena_size = sizeof(ext->app_arena),
+    // The app manager puts the app heap here
+    .extram_heap = base,
+    .extram_heap_size = CONFIG_APP_HEAP_EXTRAM_SIZE,
+  };
+  ext->processes[1] = (Process){
+    .name = "Worker",
+    .task = PebbleTask_Worker,
+    .ram = __WORKER_RAM__,
+    .ram_end = __WORKER_RAM_end__,
+    .ram_base = UINT32_C(0x28000000),
+    .scratch_base = UINT32_C(0x38000000),
+    .handles_base = UINT32_C(0x50000000),
+    .scratch = ext->worker_scratch,
+    .scratch_size = sizeof(ext->worker_scratch),
+    .arena = ext->worker_arena,
+    .arena_size = sizeof(ext->worker_arena),
+  };
+  s_extram = ext;
+  return true;
+}
+
+bool process_runtime_runs_arm(void) {
+  return prv_extram_init();
+}
+
+static Process *prv_process_for_task(PebbleTask task) {
+  PBL_ASSERTN(prv_extram_init());
+  return &s_extram->processes[task == PebbleTask_Worker ? 1 : 0];
+}
+#else
 static uint8_t s_app_scratch[APP_SCRATCH_SIZE] __attribute__((aligned(8)));
 static uint8_t s_app_arena[APP_ARENA_SIZE] __attribute__((aligned(16)));
 static uint8_t s_worker_scratch[WORKER_SCRATCH_SIZE] __attribute__((aligned(8)));
@@ -130,6 +211,11 @@ static Process s_processes[] = {
 static Process *prv_process_for_task(PebbleTask task) {
   return task == PebbleTask_Worker ? &s_processes[1] : &s_processes[0];
 }
+
+bool process_runtime_runs_arm(void) {
+  return true;
+}
+#endif
 
 //! The process of the task the firmware calls from.
 static Process *prv_current(void) {
@@ -759,6 +845,14 @@ static void prv_reset(Process *p) {
     .host = p->scratch,
     .perms = SAMSA_R | SAMSA_W,
   };
+#ifdef CONFIG_SAMSA_EXTRAM
+  p->regions[3] = (SamsaRegion){
+    .guest_base = APP_EXTRAM_HEAP_BASE,
+    .size = p->extram_heap_size,
+    .host = p->extram_heap,
+    .perms = SAMSA_R | SAMSA_W,
+  };
+#endif
   p->hooks[0] = (SamsaHook){SAMSA_GUEST_HOOKS, SAMSA_GUEST_HOOKS + g_samsa_num_thunks * 4};
   p->cpu.regions = p->regions;
   p->cpu.num_regions = PBL_ARRAY_SIZE(p->regions);

@@ -370,11 +370,33 @@ static bool prv_app_start(const PebbleProcessMd *app_md, const void *args,
     }
   }
 
-  // A runtime interpreting the app runs, with the firmware it calls, on a stack of its own.
+  // Where the heap goes: what is left of the segment, or external RAM
+  void *heap_start = app_segment.start;
+  void *heap_end = app_segment.end;
+  bool heap_in_extram = false;
+#if CONFIG_APP_HEAP_EXTRAM_SIZE != 0
+  // A heap in external RAM is larger, and leaves the segment to the code
+  size_t extram_size;
+  uint8_t *extram = pbl_extram_get(&extram_size);
+  if (extram != nullptr && extram_size >= CONFIG_APP_HEAP_EXTRAM_SIZE) {
+    heap_start = extram;
+    heap_end = extram + CONFIG_APP_HEAP_EXTRAM_SIZE;
+    heap_in_extram = true;
+  }
+#endif
+
+  // A runtime interpreting the app runs, with the firmware it calls, on a stack of its own: in
+  // internal RAM, as flash writes run on it with the caches off. It comes out of what the code
+  // left of the segment when the heap does not need that, and out of the app's runtime if not.
   const size_t host_stack_size = process_runtime_host_stack_size(app_md);
   void *host_stack = nullptr;
   if (host_stack_size) {
-    host_stack = memory_segment_split(&app_ram, nullptr, host_stack_size);
+    if (heap_in_extram) {
+      host_stack = memory_segment_split(&app_segment, nullptr, host_stack_size);
+    }
+    if (!host_stack) {
+      host_stack = memory_segment_split(&app_ram, nullptr, host_stack_size);
+    }
     if (!host_stack) {
       PBL_LOG_ERR("No room for the runtime's stack");
       return false;
@@ -398,17 +420,10 @@ static bool prv_app_start(const PebbleProcessMd *app_md, const void *args,
   // Don't fuzz 3rd party app heaps because likely many of them rely on accessing free'd memory
   bool enable_heap_fuzzing = (sdk_type == ProcessAppSDKType_System);
   struct pbl_heap *app_heap = app_state_get_heap();
-  void *heap_start = app_segment.start;
-  void *heap_end = app_segment.end;
-#if CONFIG_APP_HEAP_EXTRAM_SIZE != 0
-  // A heap in external RAM is larger, and leaves the segment to the code
-  size_t extram_size;
-  uint8_t *extram = pbl_extram_get(&extram_size);
-  if (extram != nullptr && extram_size >= CONFIG_APP_HEAP_EXTRAM_SIZE) {
-    heap_start = extram;
-    heap_end = extram + CONFIG_APP_HEAP_EXTRAM_SIZE;
+  if (!heap_in_extram) {
+    heap_start = app_segment.start;
+    heap_end = app_segment.end;
   }
-#endif
   PBL_LOG_DBG("App heap init %p %p", heap_start, heap_end);
   pbl_heap_init(app_heap, heap_start, heap_end, enable_heap_fuzzing);
   pbl_heap_set_lock(app_heap, (struct pbl_heap_lock){.lock = prv_heap_lock});

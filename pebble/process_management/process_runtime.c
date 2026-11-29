@@ -24,6 +24,10 @@ PBL_WEAK uint32_t process_runtime_sdk_table(PebbleTask task) {
   return (uint32_t)(uintptr_t)&g_pbl_system_tbl;
 }
 
+PBL_WEAK bool process_runtime_runs_arm(void) {
+  return true;
+}
+
 PBL_WEAK size_t process_runtime_host_stack_size(const PebbleProcessMd *app_md) {
   return 0;
 }

@@ -13,32 +13,49 @@ config SAMSA
 
 if SAMSA
 
+config SAMSA_EXTRAM
+    bool "Keep the interpreter's tables and arenas in external RAM"
+    depends on APP_HEAP_EXTRAM_SIZE != 0
+    default y if BOARD_LILYGO_T5S3
+    help
+      Place each process's tables, scratch and arena in the external RAM
+      after the app heap, and let an app's code reach that heap, so the
+      runtime takes no internal SRAM besides its code. An app interpreted
+      by Samsa then has the external heap, and its host stack comes out of
+      what its code leaves of the segment. Without the external RAM at
+      boot, ARM apps are not run.
+
 # What the interpreter keeps per process for the firmware objects apps see.
 # The defaults suit a 64-bit host, where objects with pointers are twice the
 # size an app expects; a small target trades them for RAM.
 
 config SAMSA_APP_SCRATCH_SIZE
     int "App scratch for the app's views of firmware objects (bytes)"
+    default 65536 if SAMSA_EXTRAM
     default 16384 if SOC_ESP32S3
     default 262144
 
 config SAMSA_APP_ARENA_SIZE
     int "App arena for host copies of app objects (bytes)"
+    default 65536 if SAMSA_EXTRAM
     default 16384 if SOC_ESP32S3
     default 262144
 
 config SAMSA_WORKER_SCRATCH_SIZE
     int "Worker scratch (bytes)"
+    default 16384 if SAMSA_EXTRAM
     default 4096 if SOC_ESP32S3
     default 32768
 
 config SAMSA_WORKER_ARENA_SIZE
     int "Worker arena (bytes)"
+    default 16384 if SAMSA_EXTRAM
     default 4096 if SOC_ESP32S3
     default 32768
 
 config SAMSA_MAX_HANDLES
     int "Firmware objects a process can address"
+    default 2048 if SAMSA_EXTRAM
     default 512 if SOC_ESP32S3
     default 4096
 
@@ -52,12 +69,13 @@ config SAMSA_HOST_STACK_SIZE
 
 config SAMSA_MAX_OBJS
     int "Converted objects a process can have"
+    default 1024 if SAMSA_EXTRAM
     default 256 if SOC_ESP32S3
     default 1024
 
 config SAMSA_BIND_SDK_DISPATCH
     bool "Accelerate the standard ARM SDK import dispatcher"
-    default y if ESP32S3_SAMSA_SRAM2 || BOARD_XTEINK_X4
+    default y if ESP32S3_SAMSA_SRAM2 || SAMSA_EXTRAM || BOARD_XTEINK_X4
     help
       Recognize the ARM SDK's shared import stub and perform its register
       restore and table lookup in one step. Other imports run normally.
