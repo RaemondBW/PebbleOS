@@ -88,13 +88,14 @@ static int prv_set_discovery_fields(void) {
     uint8_t color;
     uint8_t fw_version[3];
     uint8_t flags;
-#ifdef CONFIG_BOARD_XTEINK_X4_PRO
+#if defined(CONFIG_BOARD_XTEINK_X4_PRO) || defined(CONFIG_BOARD_LILYGO_T5S3)
     char board_revision[5];
 #endif
   } mfg_data = {
     .company_id = CONFIG_BT_VENDOR_ID,
-#ifdef CONFIG_BOARD_XTEINK_X4_PRO
+#if defined(CONFIG_BOARD_XTEINK_X4_PRO) || defined(CONFIG_BOARD_LILYGO_T5S3)
     // The legacy hardware number is shared with Flint. Append the board revision for discovery.
+    // The T5S3 runs the X4 Pro's apps, so it presents as one.
     .board_revision = "x4pro",
 #endif
     .hw_platform = TINTIN_METADATA.hw_platform,
