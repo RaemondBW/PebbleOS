@@ -61,7 +61,7 @@ static void prv_input_cb(const struct pbl_input_event *evt, void *user_data) {
 
   uint16_t code = evt->code;
   if (code == PBL_INPUT_KEY_HOME) {
-#ifdef CONFIG_BOARD_XTEINK_X4_PRO
+#if defined(CONFIG_BOARD_XTEINK_X4_PRO) || defined(CONFIG_BOARD_LILYGO_T5S3)
     code = PBL_INPUT_KEY_SELECT;
 #else
     code = PBL_INPUT_KEY_BACK;

@@ -19,8 +19,8 @@ The Pebble firmware runs as xteinkx4pro, as on the X4 Pro: a 240 × 400
 screen drawn at twice its size, 480 × 800, centred on the panel mounted in
 portrait (540 × 960), with a 30 pixel white border at the sides and 80 at the
 top and bottom. Native Xtensa apps built for xteinkx4pro run unchanged.
-Samsa (ARM apps) is off for now. The BOOT button is Back and the rest of the
-navigation is touch. The charger, backlight, sensors, vibration and microphone
+Samsa (ARM apps) is off for now. The BOOT button is Back, the capacitive Home
+key below the display is Select, and Up and Down are touch gestures. The charger, backlight, sensors, vibration and microphone
 are simulated.
 
 ## Display
@@ -71,12 +71,9 @@ release BOOT.
 
 ## Still to do
 
-- First boot on hardware: check the LCD_CAM clock, the panel's mounting
-  (`rotation`, and whether the image is mirrored along a gate row) and the
-  TPS65185 power-up.
+- The panel is mounted at 270°: upright with the Home key below it, as
+  OpenTrailPaper shows it.
 - Pass timing: confirm a full-panel change fits in a 10 ms pass on the chip.
-- Touch: the GT911 reports panel coordinates (540 × 960), and the framebuffer
-  sits 30 / 80 pixels in from the panel's corner.
 - Buttons: the side button is on the PCA9555 (IO1.2) and needs a GPIO driver
   for the expander.
 - BQ27220 fuel gauge and BQ25896 charger drivers, including ship mode for
