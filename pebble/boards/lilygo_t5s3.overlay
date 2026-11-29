@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 &display {
-	width = <240>;
-	height = <400>;
+	width = <268>;
+	height = <480>;
 	scale = <2>;
 };
 

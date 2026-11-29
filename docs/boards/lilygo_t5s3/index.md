@@ -15,11 +15,12 @@ radio and, on some versions, a GPS. The port is in bring-up: it builds, and
 the panel driver's pixel mapping is checked on the host. It has not run on
 the hardware yet.
 
-The Pebble firmware runs as xteinkx4pro, as on the X4 Pro: a 240 × 400
-screen drawn at twice its size, 480 × 800, centred on the panel mounted in
-portrait (540 × 960), with a 30 pixel white border at the sides and 80 at the
-top and bottom. Native Xtensa apps built for xteinkx4pro run unchanged.
-Samsa (ARM apps) is off for now. The BOOT button is Back, the capacitive Home
+The Pebble firmware runs as xteinkx4pro, with a larger screen than the X4 Pro:
+268 × 480, drawn at twice its size, 536 × 960, which fills the panel mounted
+in portrait (540 × 960) but for two columns at each side. The larger
+framebuffers come out of the app's memory: an app has 34 KiB here rather than
+62 KiB. Native Xtensa apps built for xteinkx4pro run, laid out for the size
+they are given. Samsa (ARM apps) is off for now. The BOOT button is Back, the capacitive Home
 key below the display is Select, and Up and Down are touch gestures. The charger, backlight, sensors, vibration and microphone
 are simulated.
 
@@ -39,7 +40,12 @@ it from the SoC, with timing and power sequencing taken from
   time from 8 × 8 transposed blocks of the framebuffer, so no full-panel drive
   buffer is needed, and PSRAM is not used.
 - Every pass clocks every row, at a constant `pass-period-us` (10 ms), so each
-  row gets the same dose however long its data took to build.
+  row gets the same dose however long its data took to build. Building the
+  rows runs from IRAM at `-O2` and the row timing lines are driven by register,
+  which keeps a pass inside its period (8.8 to 10.3 ms measured; 3.7 ms of it
+  is clocking the rows out).
+- A touch or key press powers the panel up while the UI draws, so the first
+  update after an idle spell does not wait the 42 ms the TPS65185 takes.
 - White to black is `drive-passes` (9) darkens. Black to white is an erase
   primed with `erase-prime` (3) darkens and then whitens for the drive plus
   twice the prime, which erases cleanly and keeps the charge balanced. These
@@ -73,7 +79,10 @@ release BOOT.
 
 - The panel is mounted at 270°: upright with the Home key below it, as
   OpenTrailPaper shows it.
-- Pass timing: confirm a full-panel change fits in a 10 ms pass on the chip.
+- Touch: the GT911's INT line did not wake the driver as a touch started, so
+  the controller is also read every 20 ms (`poll-interval-ms`).
+- Responsiveness: an erase still takes 15 passes (155 ms). A faster drive
+  while the UI is moving, with a clean pass once it settles, would cut that.
 - Buttons: the side button is on the PCA9555 (IO1.2) and needs a GPIO driver
   for the expander.
 - BQ27220 fuel gauge and BQ25896 charger drivers, including ship mode for

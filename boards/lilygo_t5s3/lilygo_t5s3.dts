@@ -132,9 +132,11 @@
 		reset-gpios = <&gpio 9 GPIO_ACTIVE_LOW>;
 		touchscreen-size-x = <540>;
 		touchscreen-size-y = <960>;
-		/* The display is 480 x 800, centred on the panel */
-		touchscreen-offset-x = <30>;
-		touchscreen-offset-y = <80>;
+		/* The display is 536 x 960, centred on the panel */
+		touchscreen-offset-x = <2>;
+		touchscreen-offset-y = <0>;
+		/* Its INT line is not seen as a touch starts: read it on a timer as well */
+		poll-interval-ms = <20>;
 	};
 };
 

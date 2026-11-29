@@ -14,15 +14,19 @@ config PLATFORM_ABI
 config PLATFORM_TOUCH
     default y if BOARD_XTEINK_X4_PRO || BOARD_LILYGO_T5S3
 
+# The T5S3's 540 x 960 panel, less two columns at each side to keep whole framebuffer bytes
 config PLATFORM_DISPLAY_WIDTH
+    default 268 if BOARD_LILYGO_T5S3
     default 240
 
 config PLATFORM_DISPLAY_HEIGHT
+    default 480 if BOARD_LILYGO_T5S3
     default 400
 
 # What an app and a worker may take: their segments less the 4 KiB stack a
 # native process has, on which its calls into the firmware run.
 config PLATFORM_MAX_APP_MEMORY_SIZE
+    default 34816 if BOARD_LILYGO_T5S3
     default 63488
 
 config PLATFORM_MAX_WORKER_MEMORY_SIZE
@@ -30,7 +34,9 @@ config PLATFORM_MAX_WORKER_MEMORY_SIZE
 
 # RAM of an app and of its runtime.
 
+# The T5S3's larger framebuffers come out of the app's segment
 config APP_RAM_4X_SEGMENT_SIZE
+    default 38912 if BOARD_LILYGO_T5S3
     default 67584
 
 # With FRAMEBUFFER_SCALE2 the app's framebuffer in its runtime is 4x larger (48,000 B, so
@@ -38,6 +44,7 @@ config APP_RAM_4X_SEGMENT_SIZE
 # Segment plus runtime stays a whole number of 4 KiB: native apps load at the start of app RAM,
 # which ends at a fixed address, and need a 4 KiB aligned load address.
 config APP_RAM_4X_RUNTIME_SIZE
+    default 75776 if FRAMEBUFFER_SCALE2 && BOARD_LILYGO_T5S3
     default 63488 if FRAMEBUFFER_SCALE2 && SAMSA
     default 55296 if FRAMEBUFFER_SCALE2
     default 30720
