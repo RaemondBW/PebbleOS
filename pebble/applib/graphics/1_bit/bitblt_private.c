@@ -37,21 +37,25 @@ PBL_T_STATIC void prv_apply_tint_color(GColor *color, GColor tint_color) {
   }
 }
 
+// A palette entry as drawn: its grey after the compositing mode
+static GColor prv_look_up_grey(GCompOp compositing_mode, GColor color, GColor tint_color) {
+  // gcolor_get_grayscale will convert any color with an alpha less than 2 to clear
+  // alpha should be ignored in the case of GCompOpAssign so the alpha is set to 3
+  if (compositing_mode == GCompOpAssign) {
+    color.a = 3;
+  } else if (compositing_mode == GCompOpTint) {
+    prv_apply_tint_color(&color, tint_color);
+  } else if (compositing_mode == GCompOpTintLuminance) {
+    color = gcolor_tint_using_luminance_and_multiply_alpha(color, tint_color);
+  }
+  return gcolor_get_grayscale(color);
+}
+
 PBL_T_STATIC void prv_calc_two_row_look_ups(TwoRowLookUp *look_up, GCompOp compositing_mode,
                                             const GColor8 *palette, uint8_t num_entries,
                                             GColor tint_color) {
   for (unsigned int palette_index = 0; palette_index < num_entries; palette_index++) {
-    GColor color = palette[palette_index];
-    // gcolor_get_grayscale will convert any color with an alpha less than 2 to clear
-    // alpha should be ignored in the case of GCompOpAssign so the alpha is set to 3
-    if (compositing_mode == GCompOpAssign) {
-      color.a = 3;
-    } else if (compositing_mode == GCompOpTint) {
-      prv_apply_tint_color(&color, tint_color);
-    } else if (compositing_mode == GCompOpTintLuminance) {
-      color = gcolor_tint_using_luminance_and_multiply_alpha(color, tint_color);
-    }
-    color = gcolor_get_grayscale(color);
+    const GColor color = prv_look_up_grey(compositing_mode, palette[palette_index], tint_color);
     for (unsigned int row_number = 0; row_number < PBL_ARRAY_SIZE(*look_up); row_number++) {
       (*look_up)[row_number].palette_pattern[palette_index] =
           graphics_private_get_1bit_grayscale_pattern(color, row_number);
@@ -182,11 +186,12 @@ static SCALE2_HOT void prv_palette_into_scaled2(GBitmap *dest, const GBitmap *sr
   const uint8_t entries = 1 << bpp;
   TwoRowLookUp look_ups;
   prv_calc_two_row_look_ups(&look_ups, compositing_mode, src_bitmap->palette, entries, tint_color);
-  // The dither of each pixel's row, each bit twice, on both of its rows
-  uint32_t patterns[2][MAX_SUPPORTED_PALETTE_ENTRIES];
-  for (unsigned r = 0; r < 2; r++) {
-    for (unsigned i = 0; i < entries; i++) {
-      patterns[r][i] = graphics_private_double_bits16((uint16_t)look_ups[r].palette_pattern[i]);
+  // Each entry's pattern on each stored row, which repeats every four
+  uint32_t patterns[4][MAX_SUPPORTED_PALETTE_ENTRIES];
+  for (unsigned i = 0; i < entries; i++) {
+    const GColor grey = prv_look_up_grey(compositing_mode, src_bitmap->palette[i], tint_color);
+    for (unsigned r = 0; r < 4; r++) {
+      patterns[r][i] = graphics_private_get_1bit_grayscale_pattern_scaled2(grey, r);
     }
   }
   const GRect *b = &src_bitmap->bounds;
@@ -194,7 +199,8 @@ static SCALE2_HOT void prv_palette_into_scaled2(GBitmap *dest, const GBitmap *sr
   for (int y = 0; y < dest_rect.size.h; y++) {
     const int dest_y = dest_rect.origin.y + y;
     const int src_y = b->origin.y + (src_origin_offset.y + y) % b->size.h;
-    const uint32_t *pattern = patterns[dest_y % 2];
+    const uint32_t *pattern0 = patterns[(2 * dest_y) % 4];
+    const uint32_t *pattern1 = patterns[(2 * dest_y + 1) % 4];
     uint32_t *row0 = (uint32_t *)dest->addr + 2 * dest_y * words_per_row;
     uint32_t *row1 = row0 + words_per_row;
     int src_x = b->origin.x + src_origin_offset.x % b->size.w;
@@ -209,8 +215,8 @@ static SCALE2_HOT void prv_palette_into_scaled2(GBitmap *dest, const GBitmap *sr
       }
       const int nx = 2 * (dest_rect.origin.x + x);
       const uint32_t m = 3U << (nx % 32);
-      row0[nx / 32] = (row0[nx / 32] & ~m) | (pattern[ci] & m);
-      row1[nx / 32] = (row1[nx / 32] & ~m) | (pattern[ci] & m);
+      row0[nx / 32] = (row0[nx / 32] & ~m) | (pattern0[ci] & m);
+      row1[nx / 32] = (row1[nx / 32] & ~m) | (pattern1[ci] & m);
     }
   }
 }

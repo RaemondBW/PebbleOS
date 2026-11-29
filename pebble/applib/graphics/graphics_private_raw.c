@@ -44,14 +44,22 @@ static void prv_fill_rows_1bit(uint32_t *row, int rows, int words_per_row, int16
 // Plots row at given starting position and width, dithers grayscale colors
 static void prv_assign_row_with_pattern_1bit(GBitmap *framebuffer, int16_t y, int16_t x,
                                              int32_t width, GColor color) {
-  const uint32_t pattern = graphics_private_get_1bit_grayscale_pattern(color, (uint8_t)y);
   if (gbitmap_is_scaled2(framebuffer)) {
-    // The row as 2x2 blocks: each pattern bit twice, on two rows
+    // The row as its two stored rows, each with its own row of the pattern
     const int words_per_row = framebuffer->row_size_bytes / 4;
-    prv_fill_rows_1bit((uint32_t *)framebuffer->addr + 2 * y * words_per_row, 2, words_per_row,
-                       2 * x, 2 * width, graphics_private_double_bits16((uint16_t)pattern));
+    for (int r = 0; r < 2; r++) {
+      prv_fill_rows_1bit((uint32_t *)framebuffer->addr + (2 * y + r) * words_per_row, 1, 0, 2 * x,
+                         2 * width,
+                         graphics_private_get_1bit_grayscale_pattern_scaled2(color, 2 * y + r));
+    }
     return;
   }
+#ifdef CONFIG_FRAMEBUFFER_SCALE2_FINE_DITHER
+  // Shapes drawn at the stored resolution dither as the 2x2 fills do
+  const uint32_t pattern = graphics_private_get_1bit_grayscale_pattern_scaled2(color, (uint32_t)y);
+#else
+  const uint32_t pattern = graphics_private_get_1bit_grayscale_pattern(color, (uint8_t)y);
+#endif
   prv_fill_row_1bit(framebuffer, y, x, width, pattern);
 }
 
@@ -64,19 +72,19 @@ static void prv_fill_row_1bit(GBitmap *framebuffer, int16_t y, int16_t x, int32_
 #ifdef CONFIG_FRAMEBUFFER_SCALE2
 void graphics_private_fill_rect_scaled2(GBitmap *framebuffer, GRect rect, GColor color) {
   const int words_per_row = framebuffer->row_size_bytes / 4;
-  // The dither of even and odd rows, each bit doubled
-  const uint32_t patterns[2] = {
-    graphics_private_double_bits16((uint16_t)graphics_private_get_1bit_grayscale_pattern(color, 0)),
-    graphics_private_double_bits16((uint16_t)graphics_private_get_1bit_grayscale_pattern(color, 1)),
-  };
+  // The pattern of each stored row, which repeats every four
+  uint32_t patterns[4];
+  for (uint32_t r = 0U; r < 4U; r++) {
+    patterns[r] = graphics_private_get_1bit_grayscale_pattern_scaled2(color, r);
+  }
   uint32_t *row = (uint32_t *)framebuffer->addr + 2 * rect.origin.y * words_per_row;
-  if (patterns[0] == patterns[1]) {
+  if (patterns[0] == patterns[1] && patterns[0] == patterns[2] && patterns[0] == patterns[3]) {
     prv_fill_rows_1bit(row, 2 * rect.size.h, words_per_row, 2 * rect.origin.x, 2 * rect.size.w,
                        patterns[0]);
     return;
   }
-  for (int y = rect.origin.y; y < grect_get_max_y(&rect); y++, row += 2 * words_per_row) {
-    prv_fill_rows_1bit(row, 2, words_per_row, 2 * rect.origin.x, 2 * rect.size.w, patterns[y % 2]);
+  for (int y = 2 * rect.origin.y; y < 2 * grect_get_max_y(&rect); y++, row += words_per_row) {
+    prv_fill_rows_1bit(row, 1, 0, 2 * rect.origin.x, 2 * rect.size.w, patterns[y % 4]);
   }
 }
 #endif

@@ -297,6 +297,18 @@ config FRAMEBUFFER_SCALE2
       Text in fonts stored at panel resolution is drawn at it; everything
       else is drawn as 2x2 blocks.
 
+config FRAMEBUFFER_SCALE2_FINE_DITHER
+    bool "Dither greys at the framebuffer's resolution"
+    default y if BOARD_LILYGO_T5S3
+    depends on FRAMEBUFFER_SCALE2
+    help
+      Draw grey fills, lines and palettized images with a 4x4 ordered
+      dither at the framebuffer's own resolution, anchored to it, rather
+      than the display-resolution pattern doubled into 2x2 blocks: finer
+      dots, and dark and light grey as about 70 % and 30 % black rather
+      than both as a 50 % checkerboard. For panels that show black and
+      white only.
+
 config FRAMEBUFFER_SCALE2_SHAPES
     bool "Draw shapes at twice the display's resolution"
     default y

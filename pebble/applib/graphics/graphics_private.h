@@ -185,6 +185,11 @@ void graphics_private_move_pixels_vertically(GBitmap *bitmap, int16_t delta_y);
 //! @param row_number Absolute number of framebuffer row
 uint32_t graphics_private_get_1bit_grayscale_pattern(GColor color, uint8_t row_number);
 
+//! The 32 pixels of a framebuffer row at twice the display's resolution in @p color, for stored
+//! row @p stored_row: a 4x4 ordered dither anchored to the stored pixels with
+//! CONFIG_FRAMEBUFFER_SCALE2_FINE_DITHER, else the display-resolution pattern doubled.
+uint32_t graphics_private_get_1bit_grayscale_pattern_scaled2(GColor color, uint32_t stored_row);
+
 //! Which edge of the bitmap to sample. Must match the order of CompositorTransitionDirection.
 typedef enum {
   GColorSampleEdgeUp,

@@ -127,6 +127,27 @@ uint32_t graphics_private_get_1bit_grayscale_pattern(GColor color, uint8_t row_n
   return (luma << 16) | luma;
 }
 
+#if PBL_BW
+uint32_t graphics_private_get_1bit_grayscale_pattern_scaled2(GColor color, uint32_t stored_row) {
+#ifdef CONFIG_FRAMEBUFFER_SCALE2_FINE_DITHER
+  // Bayer's 4x4 ordered dither: a pixel is black where its cell is below the shade's count of black
+  static const uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  const uint16_t luma = ((color.r << 1) + color.r + (color.g << 2) + color.b) >> 1; // 0 to 12
+  const uint32_t black = ((12U - luma) * 16U + 6U) / 12U;
+  uint32_t nibble = 0U;
+  for (uint32_t x = 0U; x < 4U; x++) {
+    if (bayer[stored_row % 4U][x] >= black) {
+      nibble |= 1U << x;
+    }
+  }
+  return nibble * 0x11111111U;
+#else
+  return graphics_private_double_bits16(
+      (uint16_t)graphics_private_get_1bit_grayscale_pattern(color, (uint8_t)(stored_row / 2U)));
+#endif
+}
+#endif
+
 void prv_assign_line_horizontal_non_aa(GContext *ctx, int16_t y, int16_t x1, int16_t x2) {
   y += ctx->draw_state.drawing_box.origin.y;
   x1 += ctx->draw_state.drawing_box.origin.x;
