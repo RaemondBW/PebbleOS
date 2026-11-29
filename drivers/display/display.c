@@ -173,6 +173,18 @@ int pbl_display_clear(const struct pbl_display *disp) {
   return disp->ops->clear(disp);
 }
 
+int pbl_display_refresh(const struct pbl_display *disp) {
+  if (!pbl_device_is_ready(&disp->dev)) {
+    return -ENODEV;
+  }
+
+  if (disp->ops->refresh == nullptr) {
+    return -ENOTSUP;
+  }
+
+  return disp->ops->refresh(disp);
+}
+
 int pbl_display_update(const struct pbl_display *disp, const struct pbl_display_buffer *buf,
                        uint16_t y0, uint16_t y1, pbl_display_callback_t cb, void *arg) {
   struct pbl_display_state *state = disp->state;

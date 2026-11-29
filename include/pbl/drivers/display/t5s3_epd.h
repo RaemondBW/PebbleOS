@@ -40,6 +40,7 @@ struct pbl_display_t5s3_epd_state {
   uint16_t y1;
   bool rotated;
   bool clear;
+  bool refresh;
   bool powered;
   bool ready;
   uint8_t expander_out;

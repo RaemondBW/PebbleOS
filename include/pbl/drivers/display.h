@@ -183,6 +183,11 @@ struct pbl_display_ops {
                 uint16_t y1);
   /** Clear the image held by the panel. Optional. Returns 0 or a negative errno. */
   int (*clear)(const struct pbl_display *disp);
+  /**
+   * Drive every pixel of the next update, not only those that change. Optional. Returns 0 or a
+   * negative errno.
+   */
+  int (*refresh)(const struct pbl_display *disp);
 };
 
 /** @brief A display. */
@@ -342,6 +347,17 @@ int pbl_display_set_rotated(const struct pbl_display *disp, bool rotated);
  * @return 0, @c -ENOTSUP if the display cannot, or another negative errno.
  */
 int pbl_display_clear(const struct pbl_display *disp);
+
+/**
+ * @brief Drive every pixel of the next update, not only those that change, if the display
+ * supports it.
+ *
+ * On e-paper this cleans what earlier images left on the panel, at the cost of a full update.
+ *
+ * @param disp Display.
+ * @return 0, @c -ENOTSUP if the display cannot, or another negative errno.
+ */
+int pbl_display_refresh(const struct pbl_display *disp);
 
 /**
  * @brief Send rows of a framebuffer to the panel, returning once the update has started.

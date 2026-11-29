@@ -438,6 +438,18 @@ static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
     .prime = epd->erase_prime,
   };
 
+  // A refresh drives every pixel: as if the glass showed the opposite of the new frame
+  if (s->refresh) {
+    s->refresh = false;
+    s->y0 = 0U;
+    s->y1 = (uint16_t)(f->height - 1U);
+    for (uint32_t y = 0U; y < f->height; y++) {
+      for (uint32_t k = 0U; k < f->glass_pitch; k++) {
+        f->glass[y * f->glass_pitch + k] = (uint8_t)~f->fb[y * f->fb_pitch + k];
+      }
+    }
+  }
+
   const uint32_t passes = t5s3_epd_discover(f, s->y0, s->y1);
   if (passes != 0U) {
     prv_drive(epd, f, passes);
@@ -532,6 +544,7 @@ static int prv_init(const struct pbl_display *disp) {
 
   s->rotated = false;
   s->clear = true;
+  s->refresh = false;
   s->powered = false;
   pbl_sem_init(&s->wake, 0U, 1U);
   const struct pbl_thread_attr attr = {
@@ -606,6 +619,12 @@ static int prv_clear(const struct pbl_display *disp) {
   return 0;
 }
 
+static int prv_refresh(const struct pbl_display *disp) {
+  prv_epd(disp)->state->refresh = true;
+
+  return 0;
+}
+
 const struct pbl_display_ops pbl_display_t5s3_epd_ops = {
   .init = prv_init,
   .enable = prv_enable,
@@ -613,6 +632,7 @@ const struct pbl_display_ops pbl_display_t5s3_epd_ops = {
   .set_rotated = prv_set_rotated,
   .update = prv_update,
   .clear = prv_clear,
+  .refresh = prv_refresh,
 };
 
 #include PBL_DT_INSTANCES(lilygo_t5s3_epd)
