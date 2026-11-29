@@ -39,4 +39,4 @@ args:
   - prop: interact-ms
     default: 1500
   - prop: settle-ms
-    default: 1200
+    default: 400

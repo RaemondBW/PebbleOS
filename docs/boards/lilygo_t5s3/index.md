@@ -53,7 +53,7 @@ it from the SoC, with timing and power sequencing taken from
 - An update within `interact-ms` (1.5 s) of a touch or key press is fast:
   `fast-passes` (5) darkens or whitens and no darkening first, so nothing
   flashes while scrolling (56 ms for a menu step). Once input has been quiet
-  for `settle-ms` (1.2 s), the rows those updates changed get `clean-passes`
+  for `settle-ms` (0.4 s), the rows those updates changed get `clean-passes`
   (6) that drive each pixel further toward what it shows, black darker and
   white whiter, again with no flash. A new frame stops the clean between
   passes.

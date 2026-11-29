@@ -120,7 +120,7 @@ properties:
 
   settle-ms:
     description: Quiet time after the last input before the rows are cleaned.
-    default: 1200
+    default: 400
 
 required:
   - compatible
