@@ -45,6 +45,8 @@ struct t5s3_epd_frame {
   // Drive every pixel of the rows toward what the glass shows, black darker and white whiter,
   // rather than the changes from the glass to the new frame: fb is not read
   bool reinforce;
+  // The new frame is the opposite of fb
+  bool invert;
   // Filled by t5s3_epd_discover(): the rows of each byte column that change, in blocks of 8
   uint16_t lo[T5S3_EPD_MAX_GROUPS];
   uint16_t hi[T5S3_EPD_MAX_GROUPS];

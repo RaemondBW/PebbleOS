@@ -444,7 +444,7 @@ static void prv_clear_panel(const struct pbl_display_t5s3_epd *epd) {
   static const struct {
     uint8_t pattern;
     uint8_t passes;
-  } phases[] = {{0x55U, 6U}, {0xaaU, 2U}, {0x55U, 4U}, {0xaaU, 12U}};
+  } phases[] = {{0x55U, 6U}, {0xaaU, 2U}, {0x55U, 4U}, {0xaaU, 8U}};
 
   for (uint32_t p = 0U; p < PBL_ARRAY_SIZE(phases); p++) {
     memset(s_fill_row, phases[p].pattern, ROW_BYTES - ROW_PAD);
@@ -547,25 +547,28 @@ static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
     .prime = fast ? 0U : epd->erase_prime,
   };
 
-  // A refresh drives every pixel: as if the glass showed the opposite of the new frame
+  // A refresh takes every pixel through its opposite and back, with the usual drives both ways,
+  // so it leaves no charge behind
   if (s->refresh) {
     s->refresh = false;
     s->dirty = false;
     prv_dirty_reset();
     s->y0 = 0U;
     s->y1 = (uint16_t)(f->height - 1U);
-    for (uint32_t y = 0U; y < f->height; y++) {
-      for (uint32_t k = 0U; k < f->glass_pitch; k++) {
-        f->glass[y * f->glass_pitch + k] = (uint8_t)~f->fb[y * f->fb_pitch + k];
-      }
+    f->invert = true;
+    const uint32_t inverse = t5s3_epd_discover(f, s->y0, s->y1);
+    if (inverse != 0U) {
+      (void)prv_drive(epd, f, inverse, false);
+      t5s3_epd_commit(f, s->y0, s->y1);
     }
+    f->invert = false;
   }
 
   const uint32_t passes = t5s3_epd_discover(f, s->y0, s->y1);
   if (passes != 0U) {
     (void)prv_drive(epd, f, passes, false);
     t5s3_epd_commit(f, s->y0, s->y1);
-    if (fast) {
+    if (fast && epd->clean_passes != 0U) {
       for (uint32_t k = 0U; k < f->width / 8U; k++) {
         if (f->lo[k] <= f->hi[k]) {
           s_dirty_lo[k] = PBL_MIN(s_dirty_lo[k], f->lo[k]);
@@ -665,11 +668,17 @@ static void prv_thread(void *arg) {
       s->clear = false;
     }
     if (s->pending) {
+      // In use: just after input, or an animation's frames, the one before not long ago
+      const bool busy = prv_interacting(epd);
       if (status == 0) {
         prv_frame(epd);
       }
       s->last_frame_ms = (uint32_t)pbl_uptime_ms();
       s->pending = false;
+      // Off as soon as it is done, unless more is likely to follow
+      if (!busy) {
+        prv_power_off(epd);
+      }
       pbl_display_complete(&epd->disp, status);
     }
   }

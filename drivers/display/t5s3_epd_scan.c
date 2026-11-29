@@ -60,15 +60,17 @@ uint32_t t5s3_epd_discover(struct t5s3_epd_frame *f, uint16_t y0, uint16_t y1) {
   for (uint32_t y = y0; y <= y1; y++) {
     const uint8_t *g = &f->glass[y * f->glass_pitch];
     const uint8_t *n = &f->fb[y * f->fb_pitch];
+    const uint8_t inv = f->invert ? 0xffU : 0U;
 
     for (uint32_t k = 0U; k < groups; k++) {
-      if (g[k] == n[k]) {
+      const uint8_t nk = (uint8_t)(n[k] ^ inv);
+      if (g[k] == nk) {
         continue;
       }
-      if (g[k] & ~n[k]) {
+      if (g[k] & ~nk) {
         f->to_black = true;
       }
-      if (~g[k] & n[k]) {
+      if (~g[k] & nk) {
         f->to_white = true;
       }
       if (f->lo[k] == UINT16_MAX) {
@@ -121,7 +123,8 @@ PBL_SECTION_RAM bool t5s3_epd_build_group(const struct t5s3_epd_frame *f,
 
     for (uint32_t t = 0U; t < 8U; t++) {
       // Reinforcing, each pixel is driven as if it came from the opposite of what it shows
-      const uint8_t new = f->reinforce ? g[t * f->glass_pitch] : n[t * f->fb_pitch];
+      const uint8_t new = f->reinforce ? g[t * f->glass_pitch]
+                                       : (uint8_t)(n[t * f->fb_pitch] ^ (f->invert ? 0xffU : 0U));
       const uint8_t old = f->reinforce ? (uint8_t)~new : g[t * f->glass_pitch];
 
       tb |= (uint64_t)(uint8_t)(old & ~new) << (8U * t);
@@ -153,6 +156,9 @@ PBL_SECTION_RAM bool t5s3_epd_build_group(const struct t5s3_epd_frame *f,
 
 void t5s3_epd_commit(const struct t5s3_epd_frame *f, uint16_t y0, uint16_t y1) {
   for (uint32_t y = y0; y <= y1 && y < f->height; y++) {
-    memcpy(&f->glass[y * f->glass_pitch], &f->fb[y * f->fb_pitch], f->width / 8U);
+    for (uint32_t k = 0U; k < f->width / 8U; k++) {
+      f->glass[y * f->glass_pitch + k] =
+          (uint8_t)(f->fb[y * f->fb_pitch + k] ^ (f->invert ? 0xffU : 0U));
+    }
   }
 }

@@ -82,14 +82,14 @@ properties:
   drive-passes:
     $ref: /schemas/types.yaml#/definitions/uint32
     description: Darken passes that take a pixel from white to black.
-    default: 9
+    default: 7
 
   erase-prime:
     $ref: /schemas/types.yaml#/definitions/uint32
     description:
       Darkens before the whitens of an erase from black to white, which then
       whitens for the drive passes plus twice this, to balance the charge.
-    default: 3
+    default: 2
 
   pass-period-us:
     description: Time from the start of one pass to the next.
@@ -104,22 +104,24 @@ properties:
     description:
       Passes of an update that starts within interact-ms of a touch or a key
       press, darkening to black and whitening to white with no darkening
-      first, so nothing flashes while the UI moves.
-    default: 5
+      first, so nothing flashes while the UI moves. Equal to drive-passes,
+      it puts on a pixel the same net charge each way as a full update, so
+      the two kinds mix without leaving charge behind.
+    default: 7
 
   clean-passes:
     $ref: /schemas/types.yaml#/definitions/uint32
     description:
-      Passes that drive the whole panel toward what it shows, black darker
-      and white whiter, once input has settled and after idle-refresh-s
-      asleep.
-    default: 8
+      Passes that drive the blocks fast updates changed toward what they
+      show, black darker and white whiter, once input has settled. They
+      charge the panel one way, so 0, none, unless a panel needs them.
+    default: 0
 
   idle-refresh-s:
     description:
       Time the panel sits unchanged before it is freshened the same way, so
       its whites do not drift grey. 0 never freshens it.
-    default: 600
+    default: 0
 
   interact-ms:
     description: How long after a touch or key press an update is fast.

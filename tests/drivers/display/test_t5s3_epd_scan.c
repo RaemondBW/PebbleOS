@@ -203,3 +203,35 @@ void test_t5s3_epd_scan__reinforce(void) {
     }
   }
 }
+
+// An inverted frame drives as the opposite of fb would, and commits it
+void test_t5s3_epd_scan__invert(void) {
+  static uint8_t s_inv[sizeof(s_fb)];
+  static uint8_t s_rows2[8U * ROW_BYTES];
+  struct t5s3_epd_frame f;
+  struct t5s3_epd_frame g;
+
+  prv_fill(5U);
+  for (uint32_t i = 0U; i < sizeof(s_fb); i++) {
+    s_inv[i] = (uint8_t)~s_fb[i];
+  }
+  t5s3_epd_luts_init();
+  prv_frame(&f, false);
+  f.invert = true;
+  prv_frame(&g, false);
+  g.fb = s_inv;
+  cl_assert_equal_i(t5s3_epd_discover(&f, 0U, H - 1U), t5s3_epd_discover(&g, 0U, H - 1U));
+  for (uint32_t pass = 0U; pass < 15U; pass++) {
+    struct t5s3_epd_codes codes;
+    t5s3_epd_codes(&f, pass, &codes);
+    for (uint32_t group = 0U; group < W / 8U; group++) {
+      t5s3_epd_build_group(&f, &codes, group, s_rows, ROW_BYTES);
+      t5s3_epd_build_group(&g, &codes, group, s_rows2, ROW_BYTES);
+      cl_assert_equal_m(s_rows, s_rows2, sizeof(s_rows2));
+    }
+  }
+  t5s3_epd_commit(&f, 0U, H - 1U);
+  for (uint32_t y = 0U; y < H; y++) {
+    cl_assert_equal_m(&s_glass[y * (W / 8U)], &s_inv[y * FB_PITCH], W / 8U);
+  }
+}

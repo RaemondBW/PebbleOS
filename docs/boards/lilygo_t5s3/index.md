@@ -33,11 +33,12 @@ it from the SoC, with timing and power sequencing taken from
 - LCD_CAM's i8080 transmitter clocks each gate row's source data, two bits a
   pixel, out on the 8-bit bus by GDMA; GPIOs drive SPH, LE, SPV and CKV.
 - The TPS65185 PMIC makes the drive voltages. Its enables and PWR_GOOD are on
-  the PCA9555 expander's port 1. The panel is powered down after
-  `power-off-idle-ms` (1.5 s) without an update: the PMIC's rails first, by a
+  the PCA9555 expander's port 1. The panel is powered down once an update is
+  done, or `power-off-idle-ms` (1.5 s) after the last one while the UI is in
+  use: the PMIC's rails first, by a
   write that is retried until it lands, then its enables and wake line, and
   the row timing lines are left low.
-- The driver keeps a 1-bit record of what the glass shows (48 KB of internal
+- The driver keeps a 1-bit record of what the glass shows (64 KB of internal
   SRAM) and drives only pixels that change. A pass builds gate rows eight at a
   time from 8 × 8 transposed blocks of the framebuffer, so no full-panel drive
   buffer is needed, and PSRAM is not used.
@@ -50,21 +51,23 @@ it from the SoC, with timing and power sequencing taken from
   is clocking the rows out).
 - A touch or key press powers the panel up while the UI draws, so the first
   update after an idle spell does not wait the 42 ms the TPS65185 takes.
-- White to black is `drive-passes` (9) darkens. Black to white is an erase
-  primed with `erase-prime` (3) darkens and then whitens for the drive plus
-  twice the prime, which erases cleanly and keeps the charge balanced. These
-  are the values judged best on this panel with OpenTrailPaper's scan engine.
+- Every drive is charge-balanced, as e-paper left with a net charge drifts
+  grey once the drive stops. White to black is `drive-passes` (7) darkens.
+  Black to white is an erase primed with `erase-prime` (2) darkens and then
+  whitens for the drive plus twice the prime: each way the pixel gets the same
+  net 7.
 - An update within `interact-ms` (1.5 s) of a touch or key press, or within
   `settle-ms` of the last update, as an animation's frames are, is fast:
-  `fast-passes` (5) darkens or whitens and no darkening first, so nothing
-  flashes while scrolling (56 ms for a menu step). Once input and updates have been
-  quiet for `settle-ms` (0.4 s), the blocks those updates changed get
-  `clean-passes` (8) that drive each pixel further toward what it shows, black
-  darker and white whiter, again with no flash. The whole panel gets the same
-  every `idle-refresh-s` (10 min), after whatever updates come in between, as whites the driver does not touch drift grey. A new frame stops the clean between
-  passes.
-- A watchface's first frame drives every pixel, to clean the screen it
-  replaces.
+  `fast-passes` (7) darkens or whitens and no darkening first, so nothing
+  flashes while scrolling. That is the same net charge as a full update, so
+  the two mix without leaving any behind.
+- A watchface's first frame takes every pixel to its opposite and back, both
+  with full drives: one flash that cleans the screen it replaces and leaves no
+  charge.
+- The panel is driven only when the image changes, and powered down as soon
+  as an update is done unless the UI is in use. `clean-passes` and
+  `idle-refresh-s` can add a clean of what fast updates changed and a
+  periodic one of the whole panel, but those charge it one way, and are off.
 - Boot, and any change of the 180° rotation, starts with EPD_Painter's hard
   clear of the whole panel to white.
 

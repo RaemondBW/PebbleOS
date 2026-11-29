@@ -89,7 +89,7 @@ struct pbl_display_t5s3_epd {
   uint32_t power_off_ms;
   /** Passes of an update while the UI is being used, with no darkening first. */
   uint8_t fast_passes;
-  /** Passes cleaning the rows fast updates left, once input settles. */
+  /** Passes cleaning the rows fast updates left, once input settles; 0 for none. */
   uint8_t clean_passes;
   /** How long after a touch or press an update counts as interactive, in milliseconds. */
   uint32_t interact_ms;
@@ -149,8 +149,7 @@ extern const struct pbl_display_ops pbl_display_t5s3_epd_ops;
                     ((_panel_height) - (_height) * (_scale)) % 16 == 0,                            \
                 "framebuffer bytes on whole groups of panel columns");                             \
   static_assert((_drive) >= 1 && (_drive) + 2 * (_prime) <= 32, "drive and erase passes");         \
-  static_assert((_fast) >= 1 && (_fast) <= 32 && (_clean) >= 1 && (_clean) <= 32,                  \
-                "fast and clean passes");                                                          \
+  static_assert((_fast) >= 1 && (_fast) <= 32 && (_clean) <= 32, "fast and clean passes");         \
   static struct pbl_display_t5s3_epd_state sym##_state;                                            \
   PBL_DISPLAY_STATE_DEFINE(sym);                                                                   \
   PBL_DEVICE_INSTANCE(sym, struct pbl_display_t5s3_epd, struct pbl_display, disp) {                \
