@@ -255,6 +255,28 @@ static inline void prv_row(const struct pbl_display_t5s3_epd *epd, const struct 
   pbl_modifyl(0U, LCD_USER_UPDATE | LCD_USER_START, LCD_CAM_BASE + LCD_USER);
 }
 
+// Step the gate past a row with nothing to drive, briefly, the source drivers holding the floats
+// of the row before: a still pixel sits through as little of the scan as it can
+static inline void prv_skip(const struct pbl_display_t5s3_epd *epd) {
+  prv_lcd_wait();
+  prv_hi(s_le);
+  prv_lo(s_le);
+  prv_lo(s_ckv);
+  pbl_busy_wait_us(1U);
+  prv_hi(s_ckv);
+}
+
+// A row of floats: sent, if the source drivers hold anything else, else skipped
+static inline void prv_float_row(const struct pbl_display_t5s3_epd *epd, uint32_t row,
+                                 bool *floats) {
+  if (row == 0U || !*floats) {
+    prv_row(epd, &s_zero_desc, row == 0U);
+    *floats = true;
+  } else {
+    prv_skip(epd);
+  }
+}
+
 // Latch the last row of a pass
 static void prv_latch(const struct pbl_display_t5s3_epd *epd) {
   prv_lcd_wait();
@@ -266,8 +288,10 @@ static void prv_latch(const struct pbl_display_t5s3_epd *epd) {
 
 // A pass of all floats, latched, so no row keeps its last drive
 static void prv_neutral(const struct pbl_display_t5s3_epd *epd) {
+  bool floats = false;
+
   for (uint32_t row = 0U; row < prv_scan_rows(epd); row++) {
-    prv_row(epd, &s_zero_desc, row == 0U);
+    prv_float_row(epd, row, &floats);
   }
   prv_latch(epd);
 }
@@ -440,19 +464,29 @@ PBL_SECTION_RAM static bool prv_drive(const struct pbl_display_t5s3_epd *epd,
     struct t5s3_epd_codes codes;
     uint32_t set = 0U;
 
+    // Whether the source drivers hold floats: rows that drive nothing are then skipped
+    bool floats = false;
+
     t5s3_epd_codes(f, pass, &codes);
     for (uint32_t row = 0U; row < first; row++) {
-      prv_row(epd, &s_zero_desc, row == 0U);
+      prv_float_row(epd, row, &floats);
     }
     for (uint32_t group = 0U; group < f->width / 8U; group++) {
-      t5s3_epd_build_group(f, &codes, group, &s_rows[set][0][0], ROW_BYTES);
-      for (uint32_t i = 0U; i < 8U; i++) {
-        prv_row(epd, &s_desc[set][i], first + group * 8U + i == 0U);
+      const uint32_t row0 = first + group * 8U;
+      if (!t5s3_epd_build_group(f, &codes, group, &s_rows[set][0][0], ROW_BYTES)) {
+        for (uint32_t i = 0U; i < 8U; i++) {
+          prv_float_row(epd, row0 + i, &floats);
+        }
+        continue;
       }
+      for (uint32_t i = 0U; i < 8U; i++) {
+        prv_row(epd, &s_desc[set][i], row0 + i == 0U);
+      }
+      floats = false;
       set ^= 1U;
     }
     for (uint32_t row = first + f->width; row < rows; row++) {
-      prv_row(epd, &s_zero_desc, false);
+      prv_float_row(epd, row, &floats);
     }
     prv_wait_until(start, epd->pass_us);
   }
@@ -550,6 +584,7 @@ static void prv_clean(const struct pbl_display_t5s3_epd *epd) {
 
   if (prv_drive(epd, f, passes, true)) {
     s->dirty = false;
+    s->last_clean_ms = (uint32_t)pbl_uptime_ms();
   }
 }
 
@@ -558,14 +593,21 @@ static void prv_thread(void *arg) {
   struct pbl_display_t5s3_epd_state *s = epd->state;
 
   for (;;) {
+    // Every idle-refresh-s, clean the panel at the next quiet moment, updates or not
+    const uint32_t refresh_ms = epd->idle_refresh_s * 1000U;
+    const uint32_t since_clean = (uint32_t)pbl_uptime_ms() - s->last_clean_ms;
+    if (refresh_ms != 0U && since_clean >= refresh_ms) {
+      s->dirty = true;
+    }
+
     pbl_timeout_t timeout = PBL_FOREVER;
     if (s->dirty) {
       const uint32_t idle = prv_quiet(epd);
       timeout = PBL_MSEC(idle < epd->settle_ms ? epd->settle_ms - idle : 0U);
     } else if (s->powered) {
       timeout = PBL_MSEC(epd->power_off_ms);
-    } else if (epd->idle_refresh_s != 0U) {
-      timeout = PBL_SEC(epd->idle_refresh_s);
+    } else if (refresh_ms != 0U) {
+      timeout = PBL_MSEC(refresh_ms - since_clean);
     }
     const int ret = pbl_sem_take(&s->wake, timeout);
     if (ret == -EAGAIN || ret == -EBUSY) {
@@ -573,14 +615,16 @@ static void prv_thread(void *arg) {
         prv_power_off(epd);
         continue;
       }
-      // Asleep for idle-refresh-s: freshen the whites before they drift grey
-      s->dirty = true;
+      if (!s->dirty) {
+        continue;
+      }
       if (prv_quiet(epd) >= epd->settle_ms) {
         if (prv_power_on(epd) == 0) {
           prv_clean(epd);
         } else {
-          // Not without power: until the next update powers it
+          // Not without power: until the next update, or the next refresh time
           s->dirty = false;
+          s->last_clean_ms = (uint32_t)pbl_uptime_ms();
         }
       }
       continue;
@@ -672,6 +716,7 @@ static int prv_init(const struct pbl_display *disp) {
   s->dirty = false;
   s->last_input_ms = 0U;
   s->last_frame_ms = 0U;
+  s->last_clean_ms = (uint32_t)pbl_uptime_ms();
   s->powered = false;
   pbl_sem_init(&s->wake, 0U, 1U);
   const struct pbl_thread_attr attr = {

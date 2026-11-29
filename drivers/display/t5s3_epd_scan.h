@@ -66,7 +66,8 @@ uint32_t t5s3_epd_discover(struct t5s3_epd_frame *f, uint16_t y0, uint16_t y1);
 void t5s3_epd_codes(const struct t5s3_epd_frame *f, uint32_t pass, struct t5s3_epd_codes *codes);
 
 // Build the eight gate rows of byte column group (in scan order), row_bytes apart from rows.
-void t5s3_epd_build_group(const struct t5s3_epd_frame *f, const struct t5s3_epd_codes *codes,
+// Returns false if they drive nothing: all floats.
+bool t5s3_epd_build_group(const struct t5s3_epd_frame *f, const struct t5s3_epd_codes *codes,
                           uint32_t group, uint8_t *rows, uint32_t row_bytes);
 
 // Record rows y0 to y1 of the frame as shown.

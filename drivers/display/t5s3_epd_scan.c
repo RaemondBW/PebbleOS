@@ -100,7 +100,7 @@ void t5s3_epd_codes(const struct t5s3_epd_frame *f, uint32_t pass, struct t5s3_e
 }
 
 // Runs for every group of every pass, with the row before it on the wire: from RAM
-PBL_SECTION_RAM void t5s3_epd_build_group(const struct t5s3_epd_frame *f,
+PBL_SECTION_RAM bool t5s3_epd_build_group(const struct t5s3_epd_frame *f,
                                           const struct t5s3_epd_codes *codes, uint32_t group,
                                           uint8_t *rows, uint32_t row_bytes) {
   const uint32_t groups = f->width / 8U;
@@ -110,7 +110,7 @@ PBL_SECTION_RAM void t5s3_epd_build_group(const struct t5s3_epd_frame *f,
 
   memset(rows, 0, 8U * row_bytes);
   if (f->lo[k] > f->hi[k]) {
-    return;
+    return false;
   }
 
   for (uint32_t m = f->lo[k]; m <= f->hi[k]; m++) {
@@ -148,6 +148,7 @@ PBL_SECTION_RAM void t5s3_epd_build_group(const struct t5s3_epd_frame *f,
       rows[i * row_bytes + base + 1U] = (uint8_t)v;
     }
   }
+  return true;
 }
 
 void t5s3_epd_commit(const struct t5s3_epd_frame *f, uint16_t y0, uint16_t y1) {

@@ -42,7 +42,9 @@ it from the SoC, with timing and power sequencing taken from
   time from 8 × 8 transposed blocks of the framebuffer, so no full-panel drive
   buffer is needed, and PSRAM is not used.
 - Every pass clocks every row, at a constant `pass-period-us` (10 ms), so each
-  row gets the same dose however long its data took to build. Building the
+  row gets the same dose however long its data took to build. Gate rows with
+  nothing to drive are stepped past with a short gate pulse rather than held
+  open with floats, as still pixels drift grey under a full scan. Building the
   rows runs from IRAM at `-O2` and the row timing lines are driven by register,
   which keeps a pass inside its period (8.8 to 10.3 ms measured; 3.7 ms of it
   is clocking the rows out).
@@ -58,8 +60,8 @@ it from the SoC, with timing and power sequencing taken from
   flashes while scrolling (56 ms for a menu step). Once input and updates have been
   quiet for `settle-ms` (0.4 s), the whole panel gets `clean-passes` (8) that
   drive each pixel further toward what it shows, black darker and white
-  whiter, again with no flash. The same runs every `idle-refresh-s` (3 min)
-  while nothing changes, as whites the driver does not touch drift grey. A new frame stops the clean between
+  whiter, again with no flash. The same runs every `idle-refresh-s` (3 min),
+  after whatever updates come in between, as whites the driver does not touch drift grey. A new frame stops the clean between
   passes.
 - A watchface's first frame drives every pixel, to clean the screen it
   replaces.
