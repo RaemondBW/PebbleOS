@@ -18,8 +18,8 @@ the hardware yet.
 The Pebble firmware runs as xteinkx4pro, with a larger screen than the X4 Pro:
 268 × 480, drawn at twice its size, 536 × 960, which fills the panel mounted
 in portrait (540 × 960) but for two columns at each side. The larger
-framebuffers come out of the app's memory: an app has 34 KiB here rather than
-62 KiB. Native Xtensa apps built for xteinkx4pro run, laid out for the size
+framebuffers come out of the app's segment, which holds 34 KiB of code here
+rather than 62 KiB; an app's heap is 512 KiB of the board's PSRAM instead. Native Xtensa apps built for xteinkx4pro run, laid out for the size
 they are given. Samsa (ARM apps) is off for now. The BOOT button is Back, the capacitive Home
 key below the display is Select, and Up and Down are touch gestures. The charger, backlight, sensors, vibration and microphone
 are simulated.
@@ -108,4 +108,10 @@ release BOOT.
 - Front light (PT4103 on GPIO11).
 - Ghost cleaning: a deferred two-phase clean through white once interaction
   settles, as OpenTrailPaper does.
-- Grey levels from the framebuffer detail, and PSRAM for Samsa.
+- PSRAM: the 8 MiB of octal PSRAM come up at early init, at 40 MHz DTR, and
+  are mapped at 0x3c600000; app heaps use the first 512 KiB. The display's
+  buffers stay in internal SRAM, which the scan reads every pass. Faster
+  PSRAM (80 MHz, with timing tuning), and per-pixel drive state there.
+- Grey: fills, spans and palettized images take a 4 × 4 ordered dither at
+  the panel's resolution (`FRAMEBUFFER_SCALE2_FINE_DITHER`). Samsa is still
+  off.
