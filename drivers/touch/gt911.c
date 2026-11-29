@@ -37,6 +37,7 @@ struct gt911 {
   struct gt911_state *state;
   uint16_t offset_x;
   uint16_t offset_y;
+  uint16_t poll_ms;
 };
 
 struct gt911_state {
@@ -64,8 +65,7 @@ static void prv_retry(struct gt911_state *s) {
   pbl_irq_unlock();
 }
 
-static void prv_read_frame(struct pbl_work *work) {
-  struct gt911_state *s = PBL_CONTAINER_OF(work, struct gt911_state, work.work);
+static void prv_frame(struct gt911_state *s) {
   const struct gt911 *dev = s->dev;
   uint8_t status;
   uint8_t point[4];
@@ -110,6 +110,16 @@ static void prv_read_frame(struct pbl_work *work) {
     pbl_touch_report(&dev->touch, down, s->x, s->y);
   }
   s->down = down;
+}
+
+// Boards whose INT line does not reach the SoC read the controller on a timer instead
+static void prv_read_frame(struct pbl_work *work) {
+  struct gt911_state *s = PBL_CONTAINER_OF(work, struct gt911_state, work.work);
+
+  prv_frame(s);
+  if (s->dev->poll_ms != 0U) {
+    (void)pbl_delayed_work_schedule(&pbl_sys_workq, &s->work, PBL_MSEC(s->dev->poll_ms));
+  }
 }
 
 static void prv_irq(void *arg) {
@@ -205,16 +215,17 @@ static const struct pbl_touch_ops s_ops = {
   .disable = prv_set_touch,
 };
 
-#define PBL_GT911_DEFINE(sym, bus, address, intr, int_gpio, rst_gpio, rail, width, height, off_x,   \
-                         off_y)                                                                    \
+#define PBL_GT911_DEFINE(sym, bus, address, intr, int_gpio, rst_gpio, rail, width, height, off_x, \
+                         off_y, poll)                                                             \
   static_assert(2 * (off_x) < (width) && 2 * (off_y) < (height), "offset inside the digitizer");  \
-  PBL_TOUCH_STATE_DEFINE(sym);                                                                     \
-  static struct gt911_state sym##_gt911_state;                                                     \
-  PBL_DEVICE_INSTANCE(sym, struct gt911, struct pbl_touch, touch) {                                \
-    .touch = PBL_TOUCH_INIT(sym, "gt911", &(bus)->dev, &s_ops, .size_x = (width) - 2 * (off_x),    \
-                            .size_y = (height) - 2 * (off_y)),                                     \
-    .i2c = PBL_I2C_DEV(bus, address), .irq = intr, .int_pin = int_gpio, .reset = rst_gpio,         \
-    .supply = rail, .state = &sym##_gt911_state, .offset_x = (off_x), .offset_y = (off_y),         \
+  PBL_TOUCH_STATE_DEFINE(sym);                                                                    \
+  static struct gt911_state sym##_gt911_state;                                                    \
+  PBL_DEVICE_INSTANCE(sym, struct gt911, struct pbl_touch, touch) {                               \
+    .touch = PBL_TOUCH_INIT(sym, "gt911", &(bus)->dev, &s_ops, .size_x = (width) - 2 * (off_x),   \
+                            .size_y = (height) - 2 * (off_y)),                                    \
+    .i2c = PBL_I2C_DEV(bus, address), .irq = intr, .int_pin = int_gpio, .reset = rst_gpio,        \
+    .supply = rail, .state = &sym##_gt911_state, .offset_x = (off_x), .offset_y = (off_y),        \
+    .poll_ms = (poll),                                                                            \
   }
 
 #include PBL_DT_INSTANCES(goodix_gt911)

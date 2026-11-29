@@ -9,4 +9,4 @@ static const struct pbl_intc intc = {.dev = PBL_DEVICE_INIT(intc, "intc", nullpt
 static const struct pbl_regulator rail = {.dev = PBL_DEVICE_INIT(rail, "rail", nullptr, nullptr)};
 
 PBL_GT911_DEFINE(test_panel, &bus, 0x5d, PBL_IRQ_SPEC(&intc, 10, 3), PBL_GPIO(nullptr, 10, 0),
-                 PBL_GPIO(nullptr, 4, PBL_GPIO_ACTIVE_LOW), &rail, 480, 800, 0, 0);
+                 PBL_GPIO(nullptr, 4, PBL_GPIO_ACTIVE_LOW), &rail, 480, 800, 0, 0, 0);

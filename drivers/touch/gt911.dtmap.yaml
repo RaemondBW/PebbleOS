@@ -19,3 +19,5 @@ args:
     default: 0
   - prop: touchscreen-offset-y
     default: 0
+  - prop: poll-interval-ms
+    default: 0
