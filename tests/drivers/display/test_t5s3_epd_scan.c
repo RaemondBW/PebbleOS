@@ -160,3 +160,46 @@ void test_t5s3_epd_scan__passes(void) {
   cl_assert_equal_i(t5s3_epd_discover(&f, 0U, H - 1U), 15);
   cl_assert(!f.to_black && f.to_white);
 }
+
+// Reinforcing drives every pixel of the rows toward what the glass shows, with no prime
+void test_t5s3_epd_scan__reinforce(void) {
+  struct t5s3_epd_frame f;
+  const struct display_geometry g = {
+    .width = W,
+    .height = H,
+    .panel_width = PW,
+    .panel_height = PH,
+    .scale = 1U,
+    .quarter = true,
+  };
+
+  prv_fill(4U);
+  prv_frame(&f, false);
+  f.drive = 6U;
+  f.prime = 0U;
+  f.reinforce = true;
+  t5s3_epd_luts_init();
+  cl_assert_equal_i(t5s3_epd_discover(&f, 64U, 127U), 6);
+
+  struct t5s3_epd_codes codes;
+  t5s3_epd_codes(&f, 0U, &codes);
+  for (uint32_t group = 0U; group < W / 8U; group++) {
+    t5s3_epd_build_group(&f, &codes, group, s_rows, ROW_BYTES);
+    for (uint32_t i = 0U; i < 8U; i++) {
+      const uint32_t cy = (PW - W) / 2U + 8U * group + i;
+      const int32_t x = display_geometry_across(&g, false, cy);
+      const uint8_t *row = &s_rows[i * ROW_BYTES];
+
+      for (uint32_t cx = 0U; cx < PH; cx++) {
+        const int32_t y = display_geometry_along(&g, false, cx);
+        uint32_t want = T5S3_EPD_FLOAT;
+
+        if (y >= 64 && y <= 127) {
+          want = prv_bit(s_glass, W / 8U, (uint32_t)x, (uint32_t)y) ? T5S3_EPD_WHITEN
+                                                                    : T5S3_EPD_DARKEN;
+        }
+        cl_assert_equal_i(prv_code(row, cx), want);
+      }
+    }
+  }
+}

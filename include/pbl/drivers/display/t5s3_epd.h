@@ -41,6 +41,10 @@ struct pbl_display_t5s3_epd_state {
   bool rotated;
   bool clear;
   bool refresh;
+  bool dirty;
+  uint16_t dirty_y0;
+  uint16_t dirty_y1;
+  volatile uint32_t last_input_ms;
   bool powered;
   bool ready;
   uint8_t expander_out;
@@ -83,6 +87,14 @@ struct pbl_display_t5s3_epd {
   uint32_t pass_us;
   /** Idle time before the panel's drive voltages are turned off, in milliseconds. */
   uint32_t power_off_ms;
+  /** Passes of an update while the UI is being used, with no darkening first. */
+  uint8_t fast_passes;
+  /** Passes cleaning the rows fast updates left, once input settles. */
+  uint8_t clean_passes;
+  /** How long after a touch or press an update counts as interactive, in milliseconds. */
+  uint32_t interact_ms;
+  /** Quiet time after the last input before the clean, in milliseconds. */
+  uint32_t settle_ms;
 };
 
 /** @cond INTERNAL_HIDDEN */
@@ -112,10 +124,15 @@ extern const struct pbl_display_ops pbl_display_t5s3_epd_ops;
  * @param _prime Darkens priming an erase.
  * @param _pass_us Pass period, in microseconds.
  * @param _off_ms Idle time before the panel is powered down, in milliseconds.
+ * @param _fast Passes of an update while the UI is being used.
+ * @param _clean Passes cleaning what fast updates left.
+ * @param _interact_ms How long after input an update counts as interactive, in milliseconds.
+ * @param _settle_ms Quiet time after input before the clean, in milliseconds.
  */
 #define PBL_DISPLAY_T5S3_EPD_DEFINE(sym, _name, _bus, _pmic_addr, _exp_addr, _pins, _sph, _le,     \
                                     _spv, _ckv, _width, _height, _panel_width, _panel_height,      \
-                                    _scale, _rotation, _drive, _prime, _pass_us, _off_ms)          \
+                                    _scale, _rotation, _drive, _prime, _pass_us, _off_ms, _fast,   \
+                                    _clean, _interact_ms, _settle_ms)                              \
   static_assert((_scale) == PBL_DISPLAY_FRAMEBUFFER_SCALE,                                         \
                 "framebuffer at the panel's resolution");                                          \
   static_assert((_rotation) == 90 || (_rotation) == 270, "panel mounted a quarter turn");          \
@@ -125,6 +142,8 @@ extern const struct pbl_display_ops pbl_display_t5s3_epd_ops;
                     ((_panel_height) - (_height) * (_scale)) % 16 == 0,                            \
                 "framebuffer bytes on whole groups of panel columns");                             \
   static_assert((_drive) >= 1 && (_drive) + 2 * (_prime) <= 32, "drive and erase passes");         \
+  static_assert((_fast) >= 1 && (_fast) <= 32 && (_clean) >= 1 && (_clean) <= 32,                  \
+                "fast and clean passes");                                                          \
   static struct pbl_display_t5s3_epd_state sym##_state;                                            \
   PBL_DISPLAY_STATE_DEFINE(sym);                                                                   \
   PBL_DEVICE_INSTANCE(sym, struct pbl_display_t5s3_epd, struct pbl_display, disp) {                \
@@ -136,7 +155,8 @@ extern const struct pbl_display_ops pbl_display_t5s3_epd_ops;
     .expander = PBL_I2C_DEV(_bus, _exp_addr), .bus = (_pins), .sph = _sph, .le = _le, .spv = _spv, \
     .ckv = _ckv, .panel_width = (_panel_width), .panel_height = (_panel_height), .scale = 1U,      \
     .quarter = true, .drive_passes = (_drive), .erase_prime = (_prime), .pass_us = (_pass_us),     \
-    .power_off_ms = (_off_ms),                                                                     \
+    .power_off_ms = (_off_ms), .fast_passes = (_fast), .clean_passes = (_clean),                   \
+    .interact_ms = (_interact_ms), .settle_ms = (_settle_ms),                                      \
   }
 
 /** @} */

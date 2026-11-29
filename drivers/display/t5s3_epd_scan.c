@@ -43,6 +43,15 @@ uint32_t t5s3_epd_discover(struct t5s3_epd_frame *f, uint16_t y0, uint16_t y1) {
   if (groups > MAX_GROUPS || y1 >= f->height || y0 > y1) {
     return 0U;
   }
+  if (f->reinforce) {
+    for (uint32_t k = 0U; k < groups; k++) {
+      f->lo[k] = (uint16_t)(y0 / 8U);
+      f->hi[k] = (uint16_t)(y1 / 8U);
+    }
+    f->to_black = true;
+    f->to_white = true;
+    return prv_erase_passes(f);
+  }
   for (uint32_t k = 0U; k < groups; k++) {
     f->lo[k] = UINT16_MAX;
     f->hi[k] = 0U;
@@ -111,8 +120,9 @@ PBL_SECTION_RAM void t5s3_epd_build_group(const struct t5s3_epd_frame *f,
     uint64_t tw = 0U;
 
     for (uint32_t t = 0U; t < 8U; t++) {
-      const uint8_t old = g[t * f->glass_pitch];
-      const uint8_t new = n[t * f->fb_pitch];
+      // Reinforcing, each pixel is driven as if it came from the opposite of what it shows
+      const uint8_t new = f->reinforce ? g[t * f->glass_pitch] : n[t * f->fb_pitch];
+      const uint8_t old = f->reinforce ? (uint8_t)~new : g[t * f->glass_pitch];
 
       tb |= (uint64_t)(uint8_t)(old & ~new) << (8U * t);
       tw |= (uint64_t)(uint8_t)(~old & new) << (8U * t);

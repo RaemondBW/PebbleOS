@@ -23,6 +23,7 @@
 #include <pbl/kernel/time.h>
 #include <pbl/logging/logging.h>
 #include <pbl/util/bits.h>
+#include <pbl/util/math.h>
 #include <pbl/util/misc.h>
 
 #include <devicetree/regs.h>
@@ -391,12 +392,19 @@ static void prv_clear_panel(const struct pbl_display_t5s3_epd *epd) {
   memset(s_glass, 0xffU, sizeof(s_glass));
 }
 
-PBL_SECTION_RAM static void prv_drive(const struct pbl_display_t5s3_epd *epd,
-                                      const struct t5s3_epd_frame *f, uint32_t passes) {
+// Returns false if a new frame stopped an abortable drive before its last pass
+PBL_SECTION_RAM static bool prv_drive(const struct pbl_display_t5s3_epd *epd,
+                                      const struct t5s3_epd_frame *f, uint32_t passes,
+                                      bool abortable) {
   const uint32_t rows = prv_scan_rows(epd);
   const uint32_t first = (epd->panel_width - f->width) / 2U;
+  bool done = true;
 
   for (uint32_t pass = 0U; pass < passes; pass++) {
+    if (abortable && epd->state->pending) {
+      done = false;
+      break;
+    }
     const uint32_t start = prv_now_us();
     struct t5s3_epd_codes codes;
     uint32_t set = 0U;
@@ -418,12 +426,20 @@ PBL_SECTION_RAM static void prv_drive(const struct pbl_display_t5s3_epd *epd,
     prv_wait_until(start, epd->pass_us);
   }
   prv_neutral(epd);
+  return done;
+}
+
+static bool prv_interacting(const struct pbl_display_t5s3_epd *epd) {
+  return (uint32_t)pbl_uptime_ms() - epd->state->last_input_ms < epd->interact_ms;
 }
 
 static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
   struct pbl_display_t5s3_epd_state *s = epd->state;
   const struct pbl_display_buffer *buf = &s->buf;
   struct t5s3_epd_frame *f = &s_frame;
+  // While the UI follows a finger or a key, a short drive with no darkening first: nothing
+  // flashes. The rows it leaves are cleaned once input settles.
+  const bool fast = !s->refresh && prv_interacting(epd);
 
   *f = (struct t5s3_epd_frame){
     .glass = s_glass,
@@ -434,13 +450,14 @@ static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
     .height = epd->disp.props.height,
     .scan_width = epd->panel_height,
     .flip = s->rotated,
-    .drive = epd->drive_passes,
-    .prime = epd->erase_prime,
+    .drive = fast ? epd->fast_passes : epd->drive_passes,
+    .prime = fast ? 0U : epd->erase_prime,
   };
 
   // A refresh drives every pixel: as if the glass showed the opposite of the new frame
   if (s->refresh) {
     s->refresh = false;
+    s->dirty = false;
     s->y0 = 0U;
     s->y1 = (uint16_t)(f->height - 1U);
     for (uint32_t y = 0U; y < f->height; y++) {
@@ -452,8 +469,42 @@ static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
 
   const uint32_t passes = t5s3_epd_discover(f, s->y0, s->y1);
   if (passes != 0U) {
-    prv_drive(epd, f, passes);
+    (void)prv_drive(epd, f, passes, false);
     t5s3_epd_commit(f, s->y0, s->y1);
+    if (fast) {
+      s->dirty_y0 = s->dirty ? PBL_MIN(s->dirty_y0, s->y0) : s->y0;
+      s->dirty_y1 = s->dirty ? PBL_MAX(s->dirty_y1, s->y1) : s->y1;
+      s->dirty = true;
+    }
+  }
+}
+
+// Once input settles, drive the rows fast updates left toward what they show, black darker and
+// white whiter, with no flash. A new frame stops it; it runs again after that one.
+static void prv_clean(const struct pbl_display_t5s3_epd *epd) {
+  struct pbl_display_t5s3_epd_state *s = epd->state;
+  struct t5s3_epd_frame *f = &s_frame;
+  const uint16_t height = epd->disp.props.height;
+
+  *f = (struct t5s3_epd_frame){
+    .glass = s_glass,
+    .glass_pitch = epd->disp.props.width / 8U,
+    .fb = s_glass,
+    .fb_pitch = epd->disp.props.width / 8U,
+    .width = epd->disp.props.width,
+    .height = height,
+    .scan_width = epd->panel_height,
+    .flip = s->rotated,
+    .drive = epd->clean_passes,
+    .prime = 0U,
+    .reinforce = true,
+  };
+  const uint16_t y0 = (uint16_t)(s->dirty_y0 & ~7U);
+  const uint16_t y1 = (uint16_t)PBL_MIN((uint32_t)(s->dirty_y1 | 7U), height - 1U);
+  const uint32_t passes = t5s3_epd_discover(f, y0, y1);
+
+  if (prv_drive(epd, f, passes, true)) {
+    s->dirty = false;
   }
 }
 
@@ -462,9 +513,21 @@ static void prv_thread(void *arg) {
   struct pbl_display_t5s3_epd_state *s = epd->state;
 
   for (;;) {
-    const int ret = pbl_sem_take(&s->wake, s->powered ? PBL_MSEC(epd->power_off_ms) : PBL_FOREVER);
-    if (ret == -EAGAIN) {
-      prv_power_off(epd);
+    pbl_timeout_t timeout = PBL_FOREVER;
+    if (s->dirty) {
+      const uint32_t idle = (uint32_t)pbl_uptime_ms() - s->last_input_ms;
+      timeout = PBL_MSEC(idle < epd->settle_ms ? epd->settle_ms - idle : 0U);
+    } else if (s->powered) {
+      timeout = PBL_MSEC(epd->power_off_ms);
+    }
+    const int ret = pbl_sem_take(&s->wake, timeout);
+    if (ret == -EAGAIN || ret == -EBUSY) {
+      if (!s->dirty) {
+        prv_power_off(epd);
+      } else if ((uint32_t)pbl_uptime_ms() - s->last_input_ms >= epd->settle_ms &&
+                 prv_power_on(epd) == 0) {
+        prv_clean(epd);
+      }
       continue;
     }
     if (ret != 0) {
@@ -493,7 +556,12 @@ static struct pbl_display_t5s3_epd_state *s_input_state;
 static void prv_input_cb(const struct pbl_input_event *evt, void *user_data) {
   struct pbl_display_t5s3_epd_state *s = s_input_state;
 
-  if (s != nullptr && s->ready && !s->powered && evt->type == PBL_INPUT_EV_KEY && evt->value) {
+  if (s == nullptr || !s->ready) {
+    return;
+  }
+  // Every touch sample and press counts as interaction, for the fast drive
+  s->last_input_ms = (uint32_t)pbl_uptime_ms();
+  if (!s->powered && evt->type == PBL_INPUT_EV_KEY && evt->value) {
     pbl_sem_give(&s->wake);
   }
 }
@@ -545,6 +613,8 @@ static int prv_init(const struct pbl_display *disp) {
   s->rotated = false;
   s->clear = true;
   s->refresh = false;
+  s->dirty = false;
+  s->last_input_ms = 0U;
   s->powered = false;
   pbl_sem_init(&s->wake, 0U, 1U);
   const struct pbl_thread_attr attr = {

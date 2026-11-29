@@ -50,6 +50,15 @@ it from the SoC, with timing and power sequencing taken from
   primed with `erase-prime` (3) darkens and then whitens for the drive plus
   twice the prime, which erases cleanly and keeps the charge balanced. These
   are the values judged best on this panel with OpenTrailPaper's scan engine.
+- An update within `interact-ms` (1.5 s) of a touch or key press is fast:
+  `fast-passes` (5) darkens or whitens and no darkening first, so nothing
+  flashes while scrolling (56 ms for a menu step). Once input has been quiet
+  for `settle-ms` (1.2 s), the rows those updates changed get `clean-passes`
+  (6) that drive each pixel further toward what it shows, black darker and
+  white whiter, again with no flash. A new frame stops the clean between
+  passes.
+- A watchface's first frame drives every pixel, to clean the screen it
+  replaces.
 - Boot, and any change of the 180° rotation, starts with EPD_Painter's hard
   clear of the whole panel to white.
 
@@ -81,8 +90,8 @@ release BOOT.
   OpenTrailPaper shows it.
 - Touch: the GT911's INT line did not wake the driver as a touch started, so
   the controller is also read every 20 ms (`poll-interval-ms`).
-- Responsiveness: an erase still takes 15 passes (155 ms). A faster drive
-  while the UI is moving, with a clean pass once it settles, would cut that.
+- Full-screen updates where most pixels change take longer than their pass
+  period to build (a watchface's refresh, about 0.55 s).
 - Buttons: the side button is on the PCA9555 (IO1.2) and needs a GPIO driver
   for the expander.
 - BQ27220 fuel gauge and BQ25896 charger drivers, including ship mode for

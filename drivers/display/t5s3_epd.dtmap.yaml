@@ -32,3 +32,11 @@ args:
     default: 10000
   - prop: power-off-idle-ms
     default: 5000
+  - prop: fast-passes
+    default: 5
+  - prop: clean-passes
+    default: 6
+  - prop: interact-ms
+    default: 1500
+  - prop: settle-ms
+    default: 1200
