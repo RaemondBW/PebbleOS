@@ -42,8 +42,6 @@ struct pbl_display_t5s3_epd_state {
   bool clear;
   bool refresh;
   bool dirty;
-  uint16_t dirty_y0;
-  uint16_t dirty_y1;
   volatile uint32_t last_input_ms;
   uint32_t last_frame_ms;
   uint32_t last_clean_ms;

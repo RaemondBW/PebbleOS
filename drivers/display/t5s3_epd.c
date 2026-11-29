@@ -113,6 +113,19 @@ struct dma_desc {
 // What the glass shows, in framebuffer pixels, 1 for white
 static uint8_t s_glass[T5S3_EPD_GLASS_BYTES];
 static struct t5s3_epd_frame s_frame;
+// The blocks fast updates changed since the last clean, as the frame's lo and hi, and whether the
+// next clean is of the whole panel
+static uint16_t s_dirty_lo[T5S3_EPD_MAX_GROUPS];
+static uint16_t s_dirty_hi[T5S3_EPD_MAX_GROUPS];
+static bool s_clean_all;
+
+static void prv_dirty_reset(void) {
+  for (uint32_t k = 0U; k < T5S3_EPD_MAX_GROUPS; k++) {
+    s_dirty_lo[k] = UINT16_MAX;
+    s_dirty_hi[k] = 0U;
+  }
+  s_clean_all = false;
+}
 
 // Two sets of eight rows: one is built while the last row of the other is on the wire
 static uint8_t s_rows[2][8][ROW_BYTES] PBL_ALIGNED(4);
@@ -538,6 +551,7 @@ static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
   if (s->refresh) {
     s->refresh = false;
     s->dirty = false;
+    prv_dirty_reset();
     s->y0 = 0U;
     s->y1 = (uint16_t)(f->height - 1U);
     for (uint32_t y = 0U; y < f->height; y++) {
@@ -552,16 +566,20 @@ static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
     (void)prv_drive(epd, f, passes, false);
     t5s3_epd_commit(f, s->y0, s->y1);
     if (fast) {
-      s->dirty_y0 = s->dirty ? PBL_MIN(s->dirty_y0, s->y0) : s->y0;
-      s->dirty_y1 = s->dirty ? PBL_MAX(s->dirty_y1, s->y1) : s->y1;
+      for (uint32_t k = 0U; k < f->width / 8U; k++) {
+        if (f->lo[k] <= f->hi[k]) {
+          s_dirty_lo[k] = PBL_MIN(s_dirty_lo[k], f->lo[k]);
+          s_dirty_hi[k] = PBL_MAX(s_dirty_hi[k], f->hi[k]);
+        }
+      }
       s->dirty = true;
     }
   }
 }
 
-// Once input settles, drive the whole panel toward what it shows, black darker and white
-// whiter, with no flash: what fast updates left, and whites that have sat long enough to drift
-// grey. A new frame stops it; it runs again after that one.
+// Once input settles, drive the blocks fast updates changed toward what they show, black darker
+// and white whiter, with no flash; every idle-refresh-s, the whole panel, so whites that have sat
+// do not drift grey. A new frame stops it; it runs again after that one.
 static void prv_clean(const struct pbl_display_t5s3_epd *epd) {
   struct pbl_display_t5s3_epd_state *s = epd->state;
   struct t5s3_epd_frame *f = &s_frame;
@@ -581,10 +599,17 @@ static void prv_clean(const struct pbl_display_t5s3_epd *epd) {
     .reinforce = true,
   };
   const uint32_t passes = t5s3_epd_discover(f, 0U, height - 1U);
+  if (!s_clean_all) {
+    memcpy(f->lo, s_dirty_lo, sizeof(f->lo));
+    memcpy(f->hi, s_dirty_hi, sizeof(f->hi));
+  }
 
   if (prv_drive(epd, f, passes, true)) {
     s->dirty = false;
-    s->last_clean_ms = (uint32_t)pbl_uptime_ms();
+    if (s_clean_all) {
+      s->last_clean_ms = (uint32_t)pbl_uptime_ms();
+    }
+    prv_dirty_reset();
   }
 }
 
@@ -598,6 +623,7 @@ static void prv_thread(void *arg) {
     const uint32_t since_clean = (uint32_t)pbl_uptime_ms() - s->last_clean_ms;
     if (refresh_ms != 0U && since_clean >= refresh_ms) {
       s->dirty = true;
+      s_clean_all = true;
     }
 
     pbl_timeout_t timeout = PBL_FOREVER;
@@ -717,6 +743,7 @@ static int prv_init(const struct pbl_display *disp) {
   s->last_input_ms = 0U;
   s->last_frame_ms = 0U;
   s->last_clean_ms = (uint32_t)pbl_uptime_ms();
+  prv_dirty_reset();
   s->powered = false;
   pbl_sem_init(&s->wake, 0U, 1U);
   const struct pbl_thread_attr attr = {

@@ -41,4 +41,4 @@ args:
   - prop: settle-ms
     default: 400
   - prop: idle-refresh-s
-    default: 180
+    default: 600

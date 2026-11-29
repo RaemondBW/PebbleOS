@@ -119,7 +119,7 @@ properties:
     description:
       Time the panel sits unchanged before it is freshened the same way, so
       its whites do not drift grey. 0 never freshens it.
-    default: 180
+    default: 600
 
   interact-ms:
     description: How long after a touch or key press an update is fast.
