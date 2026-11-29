@@ -22,3 +22,10 @@ config SOC_ESP32S3_PSRAM
     help
       Bring up the octal PSRAM of an ESP32-S3R8 at early init, at the
       flash's clock, and map it on the data bus after the flash.
+
+config ESP32S3_SAMSA_SRAM2
+    bool "Use SRAM2 for the Samsa app arena and scratch space"
+    depends on SOC_ESP32S3 && SAMSA
+    help
+      Use 32 KiB of SRAM2 for Samsa by configuring the data cache to
+      use 32 KiB. The app arena and scratch space must fit in this bank.
