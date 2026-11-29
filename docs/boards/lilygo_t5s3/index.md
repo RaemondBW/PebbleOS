@@ -52,10 +52,11 @@ it from the SoC, with timing and power sequencing taken from
   primed with `erase-prime` (3) darkens and then whitens for the drive plus
   twice the prime, which erases cleanly and keeps the charge balanced. These
   are the values judged best on this panel with OpenTrailPaper's scan engine.
-- An update within `interact-ms` (1.5 s) of a touch or key press is fast:
+- An update within `interact-ms` (1.5 s) of a touch or key press, or within
+  `settle-ms` of the last update, as an animation's frames are, is fast:
   `fast-passes` (5) darkens or whitens and no darkening first, so nothing
-  flashes while scrolling (56 ms for a menu step). Once input has been quiet
-  for `settle-ms` (0.4 s), the rows those updates changed get `clean-passes`
+  flashes while scrolling (56 ms for a menu step). Once input and updates have been
+  quiet for `settle-ms` (0.4 s), the rows those updates changed get `clean-passes`
   (6) that drive each pixel further toward what it shows, black darker and
   white whiter, again with no flash. A new frame stops the clean between
   passes.

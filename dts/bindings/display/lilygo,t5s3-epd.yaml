@@ -119,7 +119,10 @@ properties:
     default: 1500
 
   settle-ms:
-    description: Quiet time after the last input before the rows are cleaned.
+    description:
+      Quiet time after the last input and the last frame before the rows are
+      cleaned. Frames that come closer together than this, an animation's,
+      are fast too.
     default: 400
 
 required:

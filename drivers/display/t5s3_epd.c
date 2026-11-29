@@ -460,8 +460,23 @@ PBL_SECTION_RAM static bool prv_drive(const struct pbl_display_t5s3_epd *epd,
   return done;
 }
 
+// Time since the last frame, and since the last input
+static uint32_t prv_since_frame(const struct pbl_display_t5s3_epd *epd) {
+  return (uint32_t)pbl_uptime_ms() - epd->state->last_frame_ms;
+}
+
+static uint32_t prv_since_input(const struct pbl_display_t5s3_epd *epd) {
+  return (uint32_t)pbl_uptime_ms() - epd->state->last_input_ms;
+}
+
+// The UI is in use: shortly after input, or while frames follow each other as an animation's do
 static bool prv_interacting(const struct pbl_display_t5s3_epd *epd) {
-  return (uint32_t)pbl_uptime_ms() - epd->state->last_input_ms < epd->interact_ms;
+  return prv_since_input(epd) < epd->interact_ms || prv_since_frame(epd) < epd->settle_ms;
+}
+
+// How long neither input nor frames have come
+static uint32_t prv_quiet(const struct pbl_display_t5s3_epd *epd) {
+  return PBL_MIN(prv_since_input(epd), prv_since_frame(epd));
 }
 
 static void prv_frame(const struct pbl_display_t5s3_epd *epd) {
@@ -546,7 +561,7 @@ static void prv_thread(void *arg) {
   for (;;) {
     pbl_timeout_t timeout = PBL_FOREVER;
     if (s->dirty) {
-      const uint32_t idle = (uint32_t)pbl_uptime_ms() - s->last_input_ms;
+      const uint32_t idle = prv_quiet(epd);
       timeout = PBL_MSEC(idle < epd->settle_ms ? epd->settle_ms - idle : 0U);
     } else if (s->powered) {
       timeout = PBL_MSEC(epd->power_off_ms);
@@ -555,8 +570,7 @@ static void prv_thread(void *arg) {
     if (ret == -EAGAIN || ret == -EBUSY) {
       if (!s->dirty) {
         prv_power_off(epd);
-      } else if ((uint32_t)pbl_uptime_ms() - s->last_input_ms >= epd->settle_ms &&
-                 prv_power_on(epd) == 0) {
+      } else if (prv_quiet(epd) >= epd->settle_ms && prv_power_on(epd) == 0) {
         prv_clean(epd);
       }
       continue;
@@ -574,6 +588,7 @@ static void prv_thread(void *arg) {
       if (status == 0) {
         prv_frame(epd);
       }
+      s->last_frame_ms = (uint32_t)pbl_uptime_ms();
       s->pending = false;
       pbl_display_complete(&epd->disp, status);
     }
@@ -646,6 +661,7 @@ static int prv_init(const struct pbl_display *disp) {
   s->refresh = false;
   s->dirty = false;
   s->last_input_ms = 0U;
+  s->last_frame_ms = 0U;
   s->powered = false;
   pbl_sem_init(&s->wake, 0U, 1U);
   const struct pbl_thread_attr attr = {

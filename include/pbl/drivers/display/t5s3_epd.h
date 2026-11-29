@@ -45,6 +45,7 @@ struct pbl_display_t5s3_epd_state {
   uint16_t dirty_y0;
   uint16_t dirty_y1;
   volatile uint32_t last_input_ms;
+  uint32_t last_frame_ms;
   bool powered;
   bool ready;
   uint8_t expander_out;
@@ -93,7 +94,10 @@ struct pbl_display_t5s3_epd {
   uint8_t clean_passes;
   /** How long after a touch or press an update counts as interactive, in milliseconds. */
   uint32_t interact_ms;
-  /** Quiet time after the last input before the clean, in milliseconds. */
+  /**
+   * Quiet time after the last input and frame before the clean, and the most time between
+   * frames that keeps an animation fast, in milliseconds.
+   */
   uint32_t settle_ms;
 };
 
@@ -127,7 +131,8 @@ extern const struct pbl_display_ops pbl_display_t5s3_epd_ops;
  * @param _fast Passes of an update while the UI is being used.
  * @param _clean Passes cleaning what fast updates left.
  * @param _interact_ms How long after input an update counts as interactive, in milliseconds.
- * @param _settle_ms Quiet time after input before the clean, in milliseconds.
+ * @param _settle_ms Quiet time after input and frames before the clean, and the most time
+ *                   between frames that keeps an animation fast, in milliseconds.
  */
 #define PBL_DISPLAY_T5S3_EPD_DEFINE(sym, _name, _bus, _pmic_addr, _exp_addr, _pins, _sph, _le,     \
                                     _spv, _ckv, _width, _height, _panel_width, _panel_height,      \
